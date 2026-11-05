@@ -69,6 +69,7 @@ const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
+const { copyClosureInto } = require("./lib/site-closure.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const GATE = path.join(__dirname, "check-draft-leak.cjs");
@@ -147,29 +148,19 @@ function buildFixture(id, sections = SECTIONS) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), `mh-draft-${id}-`));
   const src = path.join(root, "src");
   fs.mkdirSync(src, { recursive: true });
-  fs.copyFileSync(REAL_DRAFT_MODULE, path.join(src, "eleventy-draft.cjs"));
   // ⚠️ 夹具站必须**完整**：DL5 要读站点数据（src/_data/site.js）、
   //    DL6 要读构建配置（eleventy.config.js）⇒ 少哪一个都会让那两格
   //    在**每一档**都连带报错（红因不纯、且报错会打断矩阵）。
-  fs.mkdirSync(path.join(src, "_data"), { recursive: true });
-  fs.copyFileSync(
-    path.join(REAL_SRC, "_data", "site.js"),
-    path.join(src, "_data", "site.js")
-  );
+  //
+  // ⚠️ **依赖闭包交给共享工具算**（D131 那次六个沙箱同时红就栽在这）：
+  //    site.js require 了 `../../scripts/lib/identity.cjs` 与 `../eleventy-draft.cjs`，
+  //    数据文件 require 了 `../../eleventy-helpers.cjs` 与 `../../eleventy-draft.cjs`
+  //    —— 少任何一个 ⇒ require 抛错 ⇒ DL1 / DL5 在**每一档**都连带报错（红因不纯）。
+  //    scripts/lib/site-closure.cjs 自动算出**相对 require 的传递闭包**并按
+  //    **仓内相对层级**复制（Node 解析相对 specifier 的基准是要求它的文件自己的目录）
+  //    ⇒ 下一个依赖加进来**不必再手工补这一串清单**，也不会再有人漏。
+  copyClosureInto(root, ["src/_data/site.js"]);
   fs.copyFileSync(path.join(ROOT, "eleventy.config.js"), path.join(root, "eleventy.config.js"));
-  // ⚠️ 数据文件与站点数据的**相对依赖**也得在位，否则 require 会失败 ——
-  //    数据文件 require("../../eleventy-helpers.cjs")（= src/eleventy-helpers.cjs），
-  //    site.js require("../../scripts/lib/identity.cjs")（= scripts/lib/identity.cjs）。
-  //    少任何一个 ⇒ DL1 / DL5 在**每一档**都连带报错（红因不纯、且会打断矩阵）。
-  fs.copyFileSync(
-    path.join(REAL_SRC, "eleventy-helpers.cjs"),
-    path.join(src, "eleventy-helpers.cjs")
-  );
-  fs.mkdirSync(path.join(root, "scripts", "lib"), { recursive: true });
-  fs.copyFileSync(
-    path.join(ROOT, "scripts", "lib", "identity.cjs"),
-    path.join(root, "scripts", "lib", "identity.cjs")
-  );
   // site.js 要 require gray-matter（解析 front matter）⇒ 夹具得有 node_modules。
   // 用**软链**指向仓库里那份（不复制几百 MB，也不联网）。
   try {
@@ -182,10 +173,8 @@ function buildFixture(id, sections = SECTIONS) {
   for (const s of sections) {
     const dir = path.join(src, "content", s);
     fs.mkdirSync(dir, { recursive: true });
-    fs.copyFileSync(
-      path.join(REAL_SRC, "content", s, `${s}.11tydata.cjs`),
-      path.join(dir, `${s}.11tydata.cjs`)
-    );
+    // 数据文件也要带齐它自己的相对依赖（eleventy-helpers / eleventy-draft）⇒ 同样走共享工具。
+    copyClosureInto(root, [`src/content/${s}/${s}.11tydata.cjs`]);
     // 论文内容页：DL5 要靠它的 pubKey 与数据里的 key 对上（只有 papers 有）。
     if (s === "papers") {
       const paperDir = path.join(dir, "trmm-thunderstorm-stages");

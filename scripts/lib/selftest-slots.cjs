@@ -346,6 +346,10 @@ const SLOTS = {
     "MSG8", "MSG9", "MSG10", "MSG11", "MSG12", "MSG13", "MSG14",
     "MSG15", "MSG16"
   ],
+  "test-sandbox-closure.cjs": [
+    "SC0", "SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7",
+    "SC8", "SC9", "SC10", "SC11", "SC12"
+  ],
   "test-site-js.cjs": [
     "JT0", "JT1", "JT2", "JT3", "JT4", "JT5", "JT6", "JT7",
     "JT8", "JT9", "JT10", "JT11", "JT12", "JT13", "JT14", "JT15",

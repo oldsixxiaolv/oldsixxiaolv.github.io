@@ -61,16 +61,16 @@ const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
+const { copyClosureInto } = require("./lib/site-closure.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const GATE = path.join(__dirname, "check-figure-cover.cjs");
 const SITE = path.join(ROOT, "_site");
 const SITE_JS = path.join(ROOT, "src", "_data", "site.js");
 const IDENTITY = path.join(ROOT, "scripts", "lib", "identity.cjs");
-// ⚠️ site.js 的**同层依赖**（D131 踩到）：它 require 了 `../eleventy-draft.cjs`
-//   （草稿判定的唯一真源）⇒ 沙箱里缺它 ⇒ site.js 加载即抛错 ⇒
-//   门禁读不到站点数据 ⇒ 报出与注入无关的假红。
-const DRAFT_MODULE = path.join(ROOT, "src", "eleventy-draft.cjs");
+// ⚠️ site.js 的**同层依赖**（D131 踩到）现在由 scripts/lib/site-closure.cjs
+//   自动算闭包并按**仓内相对层级**整份复制 ⇒ 这里**不再手工列清单**
+//   （少一个依赖就少一处漏 ⇒ 下一个依赖加进来不必再有人记得补）。
 const PAPERS = path.join(ROOT, "src", "content", "papers");
 const PKG = path.join(ROOT, "package.json");
 
@@ -237,9 +237,11 @@ function copyFile(from, to) {
 function makeSandbox() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mh-figcover-"));
   copyFile(PAPER_HTML, path.join(tmp, "_site", "papers", SLUG, "index.html"));
-  copyFile(SITE_JS, path.join(tmp, "src", "_data", "site.js"));
-  copyFile(DRAFT_MODULE, path.join(tmp, "src", "eleventy-draft.cjs"));
-  copyFile(IDENTITY, path.join(tmp, "scripts", "lib", "identity.cjs"));
+  // ⚠️ **site.js ＋ 它的相对 require 闭包整份带进来**（D131 那次六个沙箱同时红就栽在这）：
+  //   少带一个同层依赖 ⇒ site.js 加载即抛错 ⇒ 门禁读不到站点数据 ⇒ 报出与注入无关的假红。
+  //   现在由 scripts/lib/site-closure.cjs 自动算闭包、按**仓内相对层级**复制
+  //   ⇒ 下一个依赖加进来**不必再手工补这份清单**。
+  copyClosureInto(tmp, ["src/_data/site.js"]);
   copyFile(PAPER_MD, path.join(tmp, "src", "content", "papers", SLUG, "paper.md"));
   copyFile(PKG, path.join(tmp, "package.json"));
   return tmp;

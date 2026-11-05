@@ -73,15 +73,13 @@ const os = require("os");
 const path = require("path");
 const zlib = require("zlib");
 const { spawnSync } = require("child_process");
+const { copyClosureInto } = require("./lib/site-closure.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const GATE = path.join(__dirname, "check-image-assets.cjs");
 const SITE_JS = path.join(ROOT, "src", "_data", "site.js");
-const IDENTITY = path.join(ROOT, "scripts", "lib", "identity.cjs");
-// ⚠️ site.js 的**同层依赖**（D131 踩到）：它 require 了 `../eleventy-draft.cjs`
-//   （草稿判定的唯一真源）⇒ 沙箱里缺它 ⇒ site.js 加载即抛错 ⇒
-//   门禁读不到站点地址 ⇒ 报出与注入无关的假红。
-const DRAFT_MODULE = path.join(ROOT, "src", "eleventy-draft.cjs");
+// ⚠️ site.js 的**同层依赖**（D131 踩到）现在由 scripts/lib/site-closure.cjs 自动算闭包、
+//   并按仓内相对层级整份复制 ⇒ 这里**不再手工列清单**（少一个依赖就少一处漏）。
 
 /* 站点地址取自真源（不写死）：门禁判定"站内 / 外站"就是拿它当基准，
    写死就会在换域名那天**静默失效**。 */
@@ -285,10 +283,11 @@ function buildFixture(dir, { fakeSrc = MISSING } = {}) {
  * @param {string[]} disable 要卸掉的开关编号（如 ["IA9"]）
  */
 function buildGateCopy(dir, { disable = [] }) {
-  copyFile(SITE_JS, path.join(dir, "src", "_data", "site.js"));
-  copyFile(IDENTITY, path.join(dir, "scripts", "lib", "identity.cjs"));
-  // ⚠️ 同层依赖也要带齐（D131）：site.js require 了 `../eleventy-draft.cjs`。
-  copyFile(DRAFT_MODULE, path.join(dir, "src", "eleventy-draft.cjs"));
+  // ⚠️ **site.js ＋ 它的相对 require 闭包必须整份带进来**（D131 那次六个沙箱同时红就栽在这）。
+  //   现在由 scripts/lib/site-closure.cjs 自动算闭包、并按**仓内相对层级**复制
+  //   （Node 解析相对 specifier 的基准是要求它的文件自己的目录 ⇒ 层级必须一致）
+  //   ⇒ 下一个依赖加进来**不必再改这里**，也不必再有人记得补这份清单。
+  copyClosureInto(dir, ["src/_data/site.js"]);
   const original = fs.readFileSync(GATE, "utf8");
   let copy = original;
   for (const id of disable) {
