@@ -34096,3 +34096,168 @@ exFAT 的 `._*` 资源叉过滤**只写一遍**。
 - 文档：`docs/IMPROVEMENT-LOG.md`（本节 ＋ 待拍板 60 的事实补充 ＋ **新增待拍板 68**）。
 - ⚠️ **只做本地提交、不 push**；⚠️ 待拍板 7 / 56–68 本轮**均不代拍**；
   ⚠️ 本轮**新增待拍板 68**（见中央「待决策」段）。
+
+## 2026-11-05 · 巡检轮次：把「模块搬进沙箱时它的依赖也得一起搬」这件事**收口成一处**，再给它装上看守（SB1–SB4）
+
+### A. 本轮定位
+
+- ⚠️ **先说前提变了**（本场次实测，与上一轮的提示词不一致）：
+  - **站点已经上线了**：`last-modified: Thu, 05 Nov 2026 15:49:31 GMT` ⇒ 线上不再是 2026-10-16 的旧部署；
+    `/papers/`、`/blog/`、`/publications.bib`、`/feed.xml` 全 **200**。
+  - **那 334 笔未 push 的提交已经 push 了**：本地 `HEAD == origin/main == 22add56`（`git fetch` 后复核）；
+    且 push 之后又来了 **9 笔**提交（2026-11-04 / 11-05，UI 与 CI 方向的改动，conventional-commit 写法，
+    不是本轮做的）⇒ **本轮没有 push**，也没有改动那 9 笔里的任何东西。
+  - ⇒ 待拍板 7（部署时机）的前提随之变化；**部署时机本身仍属本人取舍，本轮不代拍**。
+- 本轮主题取自**记忆里已定、但代码里还没落地**的那一条：**D131（2026-10-29）留下的建议①与建议②** ——
+  「**沙箱必须带齐 `site.js` 的依赖闭包**」这件事**至今无人看守**。
+- 为什么是它（本轮的判断，不代拍）：它守的是 **CI 的可信度**。假红的代价不是多报一次，
+  而是**训练人忽略 CI** ⇒ 整条门禁链失去价值。而这一族是**已经真实发生过**的：
+  D131 那次给 `site.js` 加了一句 `require("../eleventy-draft.cjs")` ⇒ **六个沙箱同时判红**，
+  每个都只报一句 `Cannot find module` ⇒ 处置成本是「逐个排查 + 逐个补一份手工清单」。
+
+### B. 体检（2026-11-05 10:30 场次逐项实测）
+
+**部署与 CI**
+
+- CI 最近一轮 **success**（run 42058208923，2026-11-05 15:45，4m24s）；此前两轮 failure
+  （`8b3293c` / `4763268`）已被其后的提交修掉 ⇒ **当前主干是绿的**。
+- `verify-live` 作业 **success** ⇒ 「线上跑的就是这次部署的内容」这条不变式**由 CI 实跑证明**。
+- **Dependabot 的版本更新通道已经在跑**（11-05 07:54 两次运行 success）⇒ 那是 `.github/dependabot.yml`
+  里的 `version updates`；**待拍板 68 说的是另一条通道**（GitHub 原生的**安全告警**）⇒ 那个仍 **403 关闭**，
+  两条通道不要混。
+
+**线上攻击面（逐项实测）**
+
+- 响应头：HSTS `max-age=31556952` ✓、`cache-control: max-age=600`、`access-control-allow-origin: *`；
+  仍**没有** CSP / X-Frame-Options / X-Content-Type-Options / Referrer-Policy / Permissions-Policy
+  ⇒ 这一格**只能靠响应头**（要代理）⇒ 仍属**待拍板 57**，本轮**不代拍**。
+- **敏感路径探测**（线上 15 条）：`/package.json` / `/package-lock.json` / `/.npmrc` / `/.git/config` /
+  `/.github/workflows/deploy.yml` / `/src/index.njk` / `/scripts/check-deps.cjs` /
+  `/node_modules/eleventy/package.json` / `/_site/index.html` / `/docs/IMPROVEMENT-LOG.md` 等 **全部 404**
+  ⇒ **仓库里的文件没有随站点泄露**（Pages 只发 `_site/`）。
+- 对外出口口径一致：`robots.txt`（含构建标记 `# generated-at:`）/ `sitemap.xml`（8 条 URL 全部带 `lastmod`）/
+  `feed.xml` / `publications.bib` / `publications.ris` 互相对得上。
+  ⚠️ `sitemap.xml` 里带 `<!-- source: src/… -->` 注释（暴露仓内源文件路径）—— 但**发布仓就是源码仓且为 PUBLIC**
+  ⇒ 那不是泄露 ⇒ **不适用**。
+- 产物侧注入面：线上四页 `data:text/html` **0**、`javascript:` **0**、内联事件处理器 **5 处**
+  （全是 `preload` 的 `onload` 换装，**已知且有意**）⇒ 门禁 `check:url-safety` / `check:target-blank-rel` 全绿。
+- 第三方资源：Google Fonts 外链**仍在**（`fonts.googleapis.com` + `fonts.gstatic.com`），
+  但已是 **preload + onload 非阻塞**（D117 已把它挪出阻塞位）⇒ 「首屏被第三方卡住」**已覆盖**；
+  剩下的隐私与自托管属**待拍板 56/61**，不代拍。
+- `_archive/`（75 个跟踪文件）：扫到的三处「凭据形态」**全是夹具里的假口令**
+  （`secret123` / `never-migrate-me` / `longenough`）⇒ **无真凭据** ⇒ 不适用。
+- 依赖：整棵依赖树 **130 个包 0 个**带安装期脚本；生产依赖 **0** 个；`.npmrc` 的 `ignore-scripts=true` 在位。
+
+**线上复验 ⇒ 关闭 11 条台账条目（本轮的额外收获）**
+
+- **D6**（线上旧部署）三条验收条件**逐条核对全过**：① 线上七条 URL 全 200；
+  ② canonical **不含** `/MeteoHub/`（四个页面实测 0 处）；③ CI 的 `verify-live` 作业 success ⇒ **已修**。
+- **D5 / D12 / D93–D100**（原状态都是「本地已实现，**待 push 后复验线上项**」）—— 现在到了可复验的时点，
+  本轮逐条对**线上产物**核对共 **24 项，全部通过**（三篇长文的列表卡/excerpt/互链、论文页 12 条批注
+  （`annotations.json` 已发布且数据面 12 条）与 12 个段落锚点、三篇文章英文 `description` 互不相同、
+  博客详情页 `BlogPosting` 节点、`/blog/` 与 `/papers/` 的 `ItemList`（3 / 1 个 `ListItem`）、
+  作品实体的 `dateModified` 与 `image`（与 `og:image` **同源**）、博客页 `article:published_time` /
+  `article:author`、列表项标题元素、`/assets/fonts/` 未被发布）⇒ **十一条全部改为「已修」**。
+  ⚠️ **诚实边界**：这轮复验是我**临时写的一次性脚本**（放 `/tmp`，**不入库**）⇒ 它**不是常驻门禁**；
+  将来「线上产物漂了」仍然只有 CI 的 `verify-live`（它比对路由 / canonical / sitemap 路径集 / feed，
+  **不比对** JSON-LD 块与 og 扩展）⇒ 那一格仍缺覆盖 ⇒ 见 F。
+
+### C. 两个改进点
+
+**改进点①（收口）：`scripts/lib/site-closure.cjs`（新建）＋ 5 个沙箱改用它**
+
+- 本场次**先量后写**：用一次性探针扫全仓 `scripts/test-*.cjs`，把「把 site.js 写进沙箱」的调用点
+  分成两类 —— **真源 5 处**（`test-draft-leak` / `test-feed-discovery` / `test-feed-title` /
+  `test-figure-cover` / `test-image-assets`）与**合成替身 9 处**（夹具里现写的 site.js，
+  它们**不 require 任何东西** ⇒ **不属闭包范围** ⇒ 不许判它们）。
+  ⇒ 实测确认：全仓**5 处**都在手工维护同一份清单，且 5 处的清单**内容完全相同**
+  （`scripts/lib/identity.cjs` ＋ `src/eleventy-draft.cjs`）—— 这就是「手工清单必然漏」的形状。
+- 新工具做两件事：
+  - `closureOf(entry)` —— 递归算出该文件的**相对 require 传递闭包**（只跟相对 specifier；
+    裸 specifier 走 `node_modules`，沙箱用软链提供，**不进闭包**）；
+  - `copyClosureInto(dest, entries)` —— 按**仓内相对层级**把 entry ＋ 闭包整份复制进沙箱。
+- ⚠️ **为什么「按仓内相对层级复制」是对的**（这是 Node 的模块解析规则，不是经验之谈）：
+  Node 解析**相对** specifier 的基准是**要求它的那个文件自己的目录**（`__dirname`），
+  不是 cwd、也不是任何全局根 ⇒ 把 `src/_data/site.js` 搬到沙箱的 `src/_data/` 下之后，
+  它那句 `require("../../scripts/lib/identity.cjs")` 仍要落到 `<沙箱>/scripts/lib/identity.cjs`
+  ⇒ **闭包必须按同一套相对层级摆放**，否则文件都在也 require 不到。
+- 5 个沙箱改造后**手工清单归零** ⇒ **下一个依赖加进来不必再改任何沙箱**。
+
+**改进点②（看守）：`scripts/check-sandbox-closure.cjs`（新建，判据 SB1–SB4）＋ 自测 `scripts/test-sandbox-closure.cjs`（SC0–SC12）**
+
+- **SB1 真源副本一律不许手工维护** —— 全仓 `scripts/test-*.cjs` 里「把仓内**真实** site.js 复制进沙箱」
+  的调用点必须为 **0**（改用共享工具）。
+- **SB2 两套独立实现必须给出同一个闭包** —— 门禁自己再算一遍，用的是**另一套路径解析**
+  （Node 自己的 `createRequire().resolve()`，而工具是自己按 dirname 拼）⇒ 两边集合必须相同。
+- **SB3 复制出来的副本必须真能被 require** —— 真跑一次 ⇒ 缺一个同层依赖就抛错 ⇒ 判红。
+  这是**行为判据**（不依赖任何文本形状）⇒ 零假红。
+- **SB4 覆盖度自证** —— 扫到的 `test-*.cjs` 数量必须等于磁盘实数（扫描面不许被收窄），
+  且**至少有 1 处**在用共享工具（否则收口是空的、工具形同虚设）。
+- 接线：`package.json` 两个 script（`check:sandbox-closure` / `check:sandbox-closure-selftest`）
+  ＋ **build 链接线**（接在 `check:draft-leak-selftest` 之后、`eleventy` 之前）
+  ＋ `scripts/lib/selftest-slots.cjs` 登记 SC0–SC12 ＋ README 两行。
+
+### D. 自测当场抓出的三个真问题（都记在这里，因为它们比修复本身更值得记）
+
+1. **门禁把「自测自己」判红了** ⇒ 每一档的红因都被污染 ⇒ 整道门禁当场失去可信度。
+   根因：门禁要认的是「**代码里**真的调用了写文件函数」，而**写在字符串里的示例代码**不是调用
+   （本仓的自测脚本里就写着这类注入片段）⇒ 修法：门禁加一层**词法分析**（`codeOnly`）——
+   注释抹成空格、字符串与正则字面量换成占位符 ⇒ **只扫代码**。
+2. **别名解析写成了 `id[1]`** —— 那个正则**没有捕获组** ⇒ `id[1]` 是 `undefined`
+   ⇒ `aliases[undefined]` 恒为 undefined ⇒ **递归从未发生** ⇒ 整条判据**静默失效**
+   （门禁一直绿着，而它该抓的东西一个没抓）。这类「自己把自己关掉」的错误，
+   **只有自测的负对照能看见**。
+3. **红因提取满篇搜 `SB[0-9]`** —— 门禁的**提示文字**里提到别的判据（「扫描面被收窄会让 SB1 恒绿」）
+   ⇒ 那句**说明**被当成了「SB1 报了」⇒ 红因归属判错 ⇒ 修法：只认红因**标签行**
+   （`  · SBx：…`），并把门禁措辞改成不点名其它判据。
+
+### E. 验证
+
+- **隔离克隆**（`git clone --no-hardlinks` ＋ **Node 22.23.4** ＝ CI 的运行时 ＋ 官方源
+  ＋ `replace-registry-host=always`）：`npm ci` **exit 0**；整链 `npm run build` 见 F。
+  ⚠️ 克隆的 `origin` 必须 `git remote set-url` 指回真 origin，否则 **DP2 假红**（老规矩）。
+- **第一次整链跑在 TR1 停下**（红：`scripts/test-image-assets.cjs` 引用了 `./lib/site-closure.cjs`，
+  但**它没有被 git 跟踪** ⇒ 提交后这棵树会断）—— ⚠️ 这**正是 TR1 的作用**，不是缺陷：
+  它要求「引用方与被引用文件必须在同一次提交里」⇒ 隔离克隆里先把这 3 个新文件登记进克隆的索引再跑。
+- 5 个被改造的沙箱自测（`test-image-assets` / `test-draft-leak` / `test-feed-discovery` /
+  `test-feed-title` / `test-figure-cover`）**各自全绿**；新门禁与新自测全绿；
+  `check:gates`（接线门禁）/ `check:selftest-guard` / `check:readme` / `check:log-sections` /
+  `check:decision-ids` 全绿。
+
+### F. 本轮留下的建议（技术改进，不属取舍 ⇒ 不代拍，只登记）
+
+1. **「线上产物漂了」那一格仍然只被 CI 覆盖一半**：CI 的 `verify-live` 比对的是路由 / canonical /
+   sitemap 路径集 / feed，**不比对** JSON-LD 块、og 扩展、批注数据面 ⇒ 本轮那 24 项线上复验
+   是**一次性脚本**（`/tmp`，不入库）⇒ 建议把它们**固化成一条常驻的线上复验命令**（属「自测/工具
+   要不要进 build 链」那一族待决事项，见待拍板 7 附近的既有登记）。
+2. **D132 留下的建议仍在**：README 自测 SP10 夹具现在**按整行删**含出口路径的行 ⇒ 建议改成
+   **就地改写**（只换路径 token、不删整行）⇒ 本轮未做（每轮只做 1–2 个改进点）。
+3. 共享工具目前只覆盖 `site.js` 这条入口；**别的模块**（数据文件等）也是同一机制，但它们的闭包
+   由各自沙箱按需复制 ⇒ 本轮**不越界**去管（一条事实一份判据）。
+
+### G. 技能/插件盘点
+
+- 本轮**未新增技能**：改动全在仓内（共享库 + 门禁 + 自测 + 接线 + 台账 + 日志）。
+- 盘过的可用技能里，**对本项目真正有用的**仍只有浏览器面板（真实页面巡检 / 窄屏 / 对比度）
+  与 `nature-ref-verifier`（逐条多源交叉验证文献引用）—— 但这两样本轮**都不该用**：
+  本轮的两个改进点都是**仓内机制**，浏览器实测对它们没有增量；而引用核验属于**内容面**，
+  与本轮主题（CI 可信度）无关 ⇒ **不为用而用**。
+
+### H. 外部学习（本轮两条）
+
+1. **「假红的代价」被外部研究说成了可量化的东西**（Mabl / Atlassian 等研究的转述）：
+   持续出现的 flaky 会把人推向「**再跑一遍**」而不是去查根因 ⇒ 「CI 不再是可信信号」；
+   有团队用「两周内必须修掉或删掉」的政策把 flakiness 降了 18%。
+   ⇒ **对本轮的直接改动**：这道新门禁的红因必须**指名道姓**（SB1/SB2/SB3/SB4），
+   且提示文字里**不许出现别的判据号**（否则连「红因归属」的自动判定都会被带偏 —— 见 D 的第 3 条）。
+2. **Node 解析相对 specifier 的基准是「要求它的文件自己的目录」**（Node 的 CommonJS 模块解析顺序：
+   相对 specifier 按 `__dirname` 逐级上溯，裸 specifier 走 `module.paths` 的 `node_modules` 查找）
+   ⇒ ⇒ **搬运一个模块到别处时，它的相对依赖闭包必须一起搬、且保持相对层级** ——
+   这不是「小心一点」的经验，而是解析规则 ⇒ 所以本轮把它**做成工具**而不是写进注释。
+
+### I. 待拍板
+
+- **本轮不新增待拍板**（两个改进点都是纯技术改进，不含取舍）。
+- **待拍板 7 / 56 / 57 / 58 / 59 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 仍开，一律不代拍**。
+  ⚠️ 其中 **待拍板 7（部署时机）** 的前提变了：那 334 笔**已经 push**、线上**已经更新**（11-05 15:49）。
+- ⚠️ **本轮未 push**。
