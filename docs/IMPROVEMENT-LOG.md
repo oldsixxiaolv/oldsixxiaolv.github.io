@@ -34392,7 +34392,24 @@ exFAT 的 `._*` 资源叉过滤**只写一遍**。
   ⑥ 两份兜底分叉 ⇒ RM5 红；⑦ 注释里的 `requestAnimationFrame` ⇒ 绿；
   ⑧ `animation-timeline: none` ⇒ 绿；⑨ 偏好只写在注释里 ⇒ RM3 红。
 
-### G. 待本人介入
+### G. 外部学习（一手核实，2 条）
+
+1. **滚动驱动动画为什么不能靠 duration 压住 —— 规范原文坐实**
+   （W3C `css-animations-2` / `web-animations` 的 progress-based timeline 段：
+   "Animations with a progress-based timeline require their timing properties to be
+   **converted to proportions**"；且滚动时间线的 timeline duration 固定为 **100%**）
+   ⇒ **时长被换算成比例**，`animation-duration` 对滚动驱动动画**无效**
+   ⇒ 通配兜底对它**压不住** ⇒ 只能整块放进 `no-preference`
+   ⇒ 这就是 **RM2 必须单列**、而不能并进 RM1 的**技术根据**（不是风格偏好）。
+2. **`reduce` 不等于「移除所有动画」**（MDN《Using media queries for accessibility》）：
+   "This preference does not mean all animations must be removed, which could be achieved
+   with `* { animation: none !important; }`. Rather, users expect motion animation …
+   to be disabled **unless the animation is essential to the functionality or the
+   information being conveyed**"（并指向 WCAG「Animation from Interactions」）
+   ⇒ 本站用「`0.01ms` 极短时长」而不是 `animation: none` 的做法**是对的**
+   （保留状态切换的视觉可辨性）⇒ **RM1 判的是「两侧都被压住」，不是「动画被移除」**。
+
+### H. 待本人介入
 
 - ⚠️ **本轮未 push** ⇒ 累计 **4 笔**未 push（上轮 2 笔 + 本轮 2 笔）。
 - **待拍板 7 / 56 / 57 / 58 / 59 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 仍开，一律不代拍**。
