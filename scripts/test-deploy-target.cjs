@@ -87,11 +87,16 @@ const CAUSES = [
   { id: "DP20", crit: "DP20", frag: "等待预算没有按线上实测的 CDN TTL 现算" },
   { id: "DP21a", crit: "DP21", frag: "等待预算**没有上限**" },
   { id: "DP21b", crit: "DP21", frag: "比该 job 的上限还大" },
+  { id: "DP22a", crit: "DP22", frag: "**没有**清理 macOS 资源叉" },
+  { id: "DP22b", crit: "DP22", frag: "把**失败吞掉**了" },
+  { id: "DP22c", crit: "DP22", frag: "排在**上传之后**" },
+  { id: "DP23a", crit: "DP23", frag: "没有「产物里还剩几个" },
 ];
 /** 静态判据清单（门禁里应当且仅应当有这些判据）。 */
 const CRITERIA = [
   "DP1", "DP2", "DP3", "DP4", "DP5", "DP6", "DP7", "DP8", "DP9", "DP10", "DP11",
   "DP12", "DP13", "DP14", "DP15", "DP16", "DP17", "DP18", "DP19", "DP20", "DP21",
+  "DP22", "DP23",
 ];
 
 /* ========== 工具 ========== */
@@ -231,6 +236,17 @@ const WORKFLOW_YML = [
   "        env:",
   "          NPM_CONFIG_REGISTRY: https://registry.npmjs.org",
   "          NPM_CONFIG_REPLACE_REGISTRY_HOST: always",
+  "      - name: Strip macOS resource forks from _site/",
+  "        run: find _site -name '._*' -type f -delete",
+  "      - name: Upload Pages artifact",
+  "        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5",
+  "      - name: Assert no macOS resource forks in artifact",
+  "        run: |",
+  "          leftover=$(find _site \\( -name '._*' -o -name '.DS_Store' \\) -type f | wc -l)",
+  "          if [ \"$leftover\" -ne 0 ]; then",
+  "            echo \"::error::产物里还有 $leftover 个垃圾文件\"",
+  "            exit 1",
+  "          fi",
   "",
   "  deploy:",
   "    needs: build",
@@ -400,6 +416,74 @@ const MUT = {
       s.workflow,
       "          [ \"$budget\" -gt 1200 ] && budget=1200\n",
       ""
+    );
+  },
+  /** strip 步骤**整个没了** ⇒ DP22（产物里的 AppleDouble 旁文件没人拦）。 */
+  stripStepMissing: (s) => {
+    s.workflow = replaceOnce(
+      s.workflow,
+      "      - name: Strip macOS resource forks from _site/\n        run: find _site -name '._*' -type f -delete\n",
+      ""
+    );
+  },
+  /** strip 把失败吞掉（`|| true`）⇒ DP22（strip 失败 ⇒ 照常上传，无人报错）。 */
+  stripSwallowsFailure: (s) => {
+    s.workflow = replaceOnce(
+      s.workflow,
+      "        run: find _site -name '._*' -type f -delete\n",
+      "        run: find _site -name '._*' -type f -delete || true\n"
+    );
+  },
+  /** strip 之后的自证**没了** ⇒ DP23（「命令跑过了」≠「真的删干净了」）。 */
+  stripAssertMissing: (s) => {
+    s.workflow = replaceOnce(
+      s.workflow,
+      [
+        "      - name: Assert no macOS resource forks in artifact\n",
+        "        run: |\n",
+        "          leftover=$(find _site \\( -name '._*' -o -name '.DS_Store' \\) -type f | wc -l)\n",
+        "          if [ \"$leftover\" -ne 0 ]; then\n",
+        "            echo \"::error::产物里还有 $leftover 个垃圾文件\"\n",
+        "            exit 1\n",
+        "          fi\n",
+      ].join(""),
+      ""
+    );
+  },
+  /** 必须判绿：自证用**另一种等价写法**（`!= "0"` 而不是 `-ne 0`）⇒ 不许假红。 */
+  stripAssertAltSpelling: (s) => {
+    s.workflow = replaceOnce(
+      s.workflow,
+      "          if [ \"$leftover\" -ne 0 ]; then\n",
+      "          if [ \"$leftover\" != \"0\" ]; then\n"
+    );
+  },
+  /**
+   * strip 与它的自证**整块挪到上传之后** ⇒ DP22（它清的是已经传上去的产物）。
+   * ⚠️ 必须**整块**挪：只挪 strip 会让自证跑到 strip 前面去 ⇒ 那样红因是
+   * {DP22, DP23} 两处 ⇒ 红因不纯（分不清是哪一条判据坏的）。
+   */
+  stripAfterUpload: (s) => {
+    s.workflow = replaceOnce(
+      s.workflow,
+      [
+        "      - name: Strip macOS resource forks from _site/\n",
+        "        run: find _site -name '._*' -type f -delete\n",
+      ].join(""),
+      ""
+    );
+    s.workflow = replaceOnce(
+      s.workflow,
+      [
+        "      - name: Upload Pages artifact\n",
+        "        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5\n",
+      ].join(""),
+      [
+        "      - name: Upload Pages artifact\n",
+        "        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5\n",
+        "      - name: Strip macOS resource forks from _site/\n",
+        "        run: find _site -name '._*' -type f -delete\n",
+      ].join("")
     );
   },
   /** 远端存在，但指向别的仓库 ⇒ DP2。 */
@@ -1078,6 +1162,11 @@ const CASES = [
   { id: "N94", label: "必须判绿：等待步骤把线上正文先存进变量、再提取构建标记（两行写法）", mutate: MUT.waitStampFromVariable, expect: null },
   { id: "N95", label: "等待预算的上限被调到比该 job 的 timeout 还大（job 会被杀掉 ⇒ 红因不可读）", mutate: MUT.waitBudgetCapTooBig, expect: ["DP21"] },
   { id: "N96", label: "等待预算没有上限（TTL 一涨，预算就可能超过 job 上限）", mutate: MUT.waitBudgetCapMissing, expect: ["DP21"] },
+  { id: "N98", label: "strip 步骤整个没了（产物里的 AppleDouble 旁文件没人拦）", mutate: MUT.stripStepMissing, expect: ["DP22"] },
+  { id: "N99", label: "strip 把失败吞掉（|| true ⇒ strip 失败也照常上传）", mutate: MUT.stripSwallowsFailure, expect: ["DP22"] },
+  { id: "N100", label: "strip 之后的自证没了（命令跑过了 ≠ 真的删干净了）", mutate: MUT.stripAssertMissing, expect: ["DP23"] },
+  { id: "N101", label: "必须判绿：自证用另一种等价写法（!= \"0\" 而不是 -ne 0）", mutate: MUT.stripAssertAltSpelling, expect: null },
+  { id: "N104", label: "strip 被挪到上传之后（它清的是已经传上去的产物）", mutate: MUT.stripAfterUpload, expect: ["DP22"] },
 ];
 
 /* ========== 四、判据级负对照 ========== */
@@ -1104,6 +1193,8 @@ const NEG_CASES = [
   { id: "N92", crit: "DP19", case: "N89", label: "卸掉 DP19" },
   { id: "N93", crit: "DP20", case: "N90", label: "卸掉 DP20" },
   { id: "N97", crit: "DP21", case: "N95", label: "卸掉 DP21" },
+  { id: "N102", crit: "DP22", case: "N98", label: "卸掉 DP22" },
+  { id: "N103", crit: "DP23", case: "N100", label: "卸掉 DP23" },
 ];
 
 /** 在门禁副本里卸掉某条判据：给它每一条 fail() 调用**同行**加 `if (false) ` 前缀。 */

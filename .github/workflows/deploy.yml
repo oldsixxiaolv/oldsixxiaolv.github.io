@@ -154,8 +154,29 @@ jobs:
         run: npm run check:gates
 
       # 清理 macOS Finder 自动生成的 ._* 资源叉备份（与本地 dev 一致）
+      # ⚠️ **不许 `|| true`**（2026-11-07 场次，发布落点门禁的 DP22 守着）：
+      #   strip 失败被吞掉 ⇒ 产物里就带着这些垃圾文件**照常上传**，
+      #   而**没有任何门禁会红** ⇒ 失败方式不可读
+      #   （正是 D124 那次要消灭的那类损失：不是「报出来」，是「悄悄发生」）。
       - name: Strip macOS resource forks from _site/
-        run: find _site -name '._*' -type f -delete || true
+        run: find _site -name '._*' -type f -delete
+
+      # ⚠️ **strip 之后必须自证产物是干净的**（DP23 守着）：
+      #   「命令跑过了」≠「真的删干净了」—— find 的路径写错、或卷上还有别的形态
+      #   （`.DS_Store`）都会让它**静悄悄地什么都没删**，而上传照常进行。
+      #   ⇒ 这里把「产物里还剩几个 ._* / .DS_Store」数出来：不是 0 就让 build 红。
+      #   （本机实测：外接 exFAT 卷上，macOS 会为写入的每个文件留一份**等大的**
+      #     AppleDouble 副本 ⇒ 一次构建的产物里能有 55 个、占 14MB ——
+      #     占整个产物体积的 60%。CI 的 runner 是 ext4 ⇒ 那里本来就没有。）
+      - name: Assert no macOS resource forks in artifact
+        run: |
+          leftover=$(find _site \( -name '._*' -o -name '.DS_Store' \) -type f | wc -l)
+          if [ "$leftover" -ne 0 ]; then
+            echo "::error::产物里还有 $leftover 个 ._* / .DS_Store 文件 —— strip 没生效（或漏了 .DS_Store）"
+            find _site \( -name '._*' -o -name '.DS_Store' \) -type f | head -20
+            exit 1
+          fi
+          echo "产物洁净检查：._* / .DS_Store 共 0 个"
 
       # ⚠️ 产物里**绝对不能**有 CNAME 文件。
       # 站点部署在**用户站仓库** oldsixxiaolv.github.io（本仓库），内容铺在域名

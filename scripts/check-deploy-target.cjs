@@ -2532,6 +2532,100 @@ if (wfText !== null) {
   }
 }
 
+/* ---------------- DP22 / DP23：产物洁净度这一格不许「只有一条 `|| true` 的命令」 ---------------- */
+
+/**
+ * 产物里的 `._*`（AppleDouble 资源叉）与 `.DS_Store`：**必须**有人负责拦。
+ *
+ * ⚠️ **为什么要有这两条（2026-11-07 场次实测，不是假想）**：
+ *   本机在外接 **exFAT** 卷上开发 ⇒ macOS 会为**写入的每个文件**在同目录留一份
+ *   **等大的** AppleDouble 旁文件（`._name`）⇒ 实测一次构建的产物里有
+ *   **55 个 `._*`、占 14MB** —— 而产物里真实文件只有 37 个、9.5MB
+ *   ⇒ **`._*` 占了整个产物的 60%**。
+ *   ⇒ CI 的 runner 是 ext4 ⇒ 那里本来就没有这些文件 ⇒ **线上一向是干净的**
+ *   （本场次实测线上 `/._index.html` 等路径全 404）。
+ *   ⇒ 那为什么还要管？因为**拦住它们的只有工作流里的一条命令**：
+ *   `find _site -name '._*' -type f -delete || true`
+ *   —— ① 它**被 `|| true` 吞掉了失败**（strip 失败 ⇒ 照常上传，无人报错）；
+ *   ② 它**之后没有任何断言**（「命令跑过了」≠「真的删干净了」）；
+ *   ③ **没有任何门禁**保证这条命令还在 ⇒ **删掉它，build 照样全绿**，
+ *      而发出去的产物会多出几十个垃圾文件（甚至整整 14MB）。
+ *   ⇒ 这正是本仓反复修的那一族：**「看起来在、其实不生效」**，而且失效方式**不可读**。
+ *
+ * ⇒ 两条判据各管一件事实：
+ *   **DP22** 工作流里**必须**有 strip 步骤，**且**不许把它的失败吞掉；
+ *   **DP23** strip **之后**必须有一道**自证**（数出产物里还剩几个，不是 0 就 `exit 1`）。
+ */
+
+if (wfText !== null && jobs.length) {
+  /* ⚠️ 读不到任何 job（jobs 段没写/写法变了）⇒ DP9b 已经在报「读不到 job」⇒
+     这里整段跳过（**同一件事只让一条判据说话**）—— 否则 N23 那档的红因会变成
+     {DP9, DP22} ⇒ 归属不纯 ⇒ 连 DP9b 的覆盖度自证都被带偏。 */
+  const allSteps = workflowRunSteps(wfText) || [];
+  /* strip 步骤：命令里同时出现 `find` + `_site` + `._*` + 一个删除动作。 */
+  const stripSteps = allSteps.filter((s) => {
+    const cmd = s.cmd || "";
+    return (
+      /find\b/.test(cmd) &&
+      /_site/.test(cmd) &&
+      /\._\*/.test(cmd) &&
+      (/-delete\b/.test(cmd) || /\brm\b/.test(cmd))
+    );
+  });
+  /* 自证步骤：命令里数 `._*` 的个数、不是 0 就 `exit 1`，但**不删**（那是 strip 的活）。 */
+  const assertSteps = allSteps.filter((s) => {
+    const cmd = s.cmd || "";
+    return (
+      /\._\*/.test(cmd) &&
+      /exit\s+1/.test(cmd) &&
+      (/\bwc\b/.test(cmd) || /-ne\s+0/.test(cmd) || /count/i.test(cmd)) &&
+      !/-delete\b/.test(cmd)
+    );
+  });
+
+  if (!stripSteps.length) {
+    fail(
+      `DP22 部署工作流里**没有**清理 macOS 资源叉（\`._*\`）的步骤 —— ` +
+        `本机在外接 exFAT 卷上构建时，产物里会多出几十个 AppleDouble 旁文件` +
+        `（实测 55 个 / 14MB，占产物 60%）⇒ 它们会被**照常上传** ⇒ ` +
+        `而**没有任何门禁会红**。⇒ 工作流里必须有一道 strip 步骤` +
+        `（形如 \`find _site -name '._*' -type f -delete\`），` +
+        `**且不许把它的失败吞掉**（不许 \`|| true\`）。`
+    );
+  } else {
+    const swallowed = stripSteps.filter((s) => /\|\|\s*true\b/.test(s.cmd || ""));
+    if (swallowed.length) {
+      fail(
+        `DP22 strip 步骤把**失败吞掉**了（\`|| true\`）—— strip 失败时产物里就带着` +
+          `这些垃圾文件**照常上传**，而没有任何门禁会红 ⇒ 失败方式不可读。` +
+          `⇒ 去掉 \`|| true\`，让 strip 失败直接让 build 红。`
+      );
+    }
+    /* 自证必须在 strip **之后**（否则量的是 strip 之前的状态）。 */
+    const stripIdx = allSteps.indexOf(stripSteps[0]);
+    const laterAsserts = assertSteps.filter((s) => allSteps.indexOf(s) > stripIdx);
+    if (!laterAsserts.length) {
+      fail(
+        `DP23 strip 步骤**之后**没有「产物里还剩几个 \`._*\` / \`.DS_Store\`」的自证 —— ` +
+          `「命令跑过了」不等于「真的删干净了」：find 的路径写错、或漏了 \`.DS_Store\`，` +
+          `都会让它静悄悄地什么都没删，而上传照常进行。⇒ strip 之后必须有一道断言：` +
+          `数出产物里剩下的个数，**不是 0 就 exit 1**。`
+      );
+    }
+    /* strip 必须排在**上传之前**（否则它清的是已经传上去的东西）。 */
+    const uploadLine = wfText
+      .split("\n")
+      .findIndex((l) => /uses:\s*actions\/upload-pages-artifact/.test(l));
+    if (uploadLine >= 0 && stripSteps[0].lineNo > uploadLine + 1) {
+      fail(
+        `DP22 strip 步骤排在**上传之后**（第 ${stripSteps[0].lineNo} 行 vs 上传第 ` +
+          `${uploadLine + 1} 行）—— 它清的是**已经传上去**的产物 ⇒ 发出去的仍是脏的。` +
+          `⇒ strip 必须排在 upload-pages-artifact **之前**。`
+      );
+    }
+  }
+}
+
 /* ---------------- 汇总 ---------------- */
 if (problems.length) {
   console.error("发布落点门禁未通过：\n");

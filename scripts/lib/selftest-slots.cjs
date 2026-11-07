@@ -161,8 +161,8 @@ const SLOTS = {
     "N75", "N76", "N77", "N78", "N79", "N80", "N81", "N82", "N83",
     "N84", "N85", "N86", "N87", "N88",
     "N89", "N90", "N91", "N92", "N93", "N94",
-    "N95", "N96", "N97"
-  ],
+    "N95", "N96", "N97",
+    "N98", "N99", "N100", "N101", "N102", "N103", "N104"],
   "test-doc-reality.cjs": [
     "DCR0", "DCR1", "DCR2", "DCR3", "DCR4", "DCR5", "DCR6", "DCR7",
     "DCR8", "DCR9", "DCR10", "DCR11", "DCR12", "DCR13", "DCR14",
@@ -333,8 +333,12 @@ const SLOTS = {
     "PT7a", "PT7b", "PT7c", "PT8", "PT9", "PT10", "PT11", "PT12",
     "PT13", "PT14", "PT15"
   ],
-  "test-readme.cjs": [
-    "SP0", "SP1", "SP2", "SP3", "SP4", "SP5", "SP6", "SP7",
+  "test-reduced-motion.cjs": [
+    "RS0", "RS1", "RS2", "RS3", "RS4", "RS5", "RS6", "RS7",
+    "RS8", "RS9", "RS10", "RS11", "RS12", "RS13", "RS14", "RS15",
+    "RS16"
+  ],
+  "test-readme.cjs": [    "SP0", "SP1", "SP2", "SP3", "SP4", "SP5", "SP6", "SP7",
     "SP8", "SP9", "SP10", "SP11", "SP12", "SP13", "SP14", "SP15",
     "SP16", "SP17", "SP18", "SP19", "SP20", "SP21", "SP22", "NC-RD1",
     "NC-RD2", "NC-RD3", "NC-RD4", "NC-RD5", "NC-RD6", "NC-RD7", "NC-E1", "NC-E2",
