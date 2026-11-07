@@ -34261,3 +34261,140 @@ exFAT 的 `._*` 资源叉过滤**只写一遍**。
 - **待拍板 7 / 56 / 57 / 58 / 59 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 仍开，一律不代拍**。
   ⚠️ 其中 **待拍板 7（部署时机）** 的前提变了：那 334 笔**已经 push**、线上**已经更新**（11-05 15:49）。
 - ⚠️ **本轮未 push**。
+
+## 2026-11-07 · 巡检轮次：给「产物洁净度」补上 CI 侧自证 ＋ 给「减少动效」装上门禁（DP22/DP23 · RM1–RM5）
+
+### A. 本轮定位
+
+- 本轮**两个改进点**，都属「当前没事 ≠ 有东西保证它继续没事」这一族：
+  ① **产物里不许有 `._*` / `.DS_Store`** —— 这一格**此前只有一条命令在守**，
+     且**那一格的文件头还写着「已有门禁守着」**（**那是假的**）；
+  ② **减少动效偏好（`prefers-reduced-motion`）被尊重** —— 现状**其实是好的**，
+     但**全仓零门禁覆盖**。
+- 本轮**不改构造层**：站内一个字节都不改，产物零变化 ⇒ 改的全是**看守**。
+- **本轮不新增待拍板**（两个改进点都是纯技术改进，不含取舍）。
+
+### B. 体检（2026-11-07 10:30 场次逐项实测）
+
+**仓库与部署**
+
+- `HEAD = df3ee60`（上一场次两笔）；`git fetch` 后 `origin/main == 22add56`
+  ⇒ **上一场次的 2 笔仍未 push**（本轮也不 push ⇒ 累计 **4 笔**）。
+- 线上仍是 22add56 的部署（`last-modified: 2026-11-05T15:49:31Z`），
+  七条 URL 全 200，canonical 无 `/MeteoHub/`；CI 最近一轮 success（run `42058208923`，4m24s）。
+- 线上响应头：HSTS `max-age=31556952` ✓、`cache-control: max-age=600`、
+  `access-control-allow-origin: *`；**仍无** CSP / X-Frame-Options /
+  X-Content-Type-Options / Referrer-Policy / Permissions-Policy
+  ⇒ 这一格只能靠响应头（要代理）⇒ 仍属**待拍板 57**，**不代拍**。
+- 敏感路径线上全 404（上轮已验）；`data:` / `javascript:` 0 处；
+  `_archive/` 三处「凭据形态」全是夹具假口令；依赖树 130 包 0 安装期脚本；
+  npm audit 生产 **0 漏洞**；12 条安全相关门禁全绿；
+  Dependabot **版本更新**通道在跑、**安全告警**那条仍 403（待拍板 68）。
+
+**本轮的两个真发现**
+
+1. **产物洁净度：只有一条命令在守，且文件头在说谎**
+   - 本地产物里有 **55 个 `._*`（AppleDouble）文件、占 14MB**，而真实文件只有 **37 个、9.5MB**
+     ⇒ **`._*` 占产物 60%**（外接 exFAT 卷上 macOS 为每个写入文件留**等大**副本）。
+   - **线上没有**（CI 的 `find _site -name '._*' -type f -delete || true` strip 掉了，
+     线上 `/._index.html` 等全 404）⇒ 这一格**不是「线上正在泄露」**，
+     而是「**本地产物一直在被污染，而拦住它们的只有那一条命令**」。
+   - 那条命令有**三个洞**：① 失败被 `|| true` 吞掉；② 之后**无任何断言**；
+     ③ **没有任何门禁**保证它还在 ⇒ **删掉它 build 照样全绿**。
+   - ⚠️ 而 `scripts/check-artifact-hygiene.cjs` 的**文件头**声称
+     「`._*` 这一格已有门禁守着」⇒ **事实不符**（实现只是 `continue` 跳过）。
+2. **`prefers-reduced-motion` 零门禁覆盖**
+   - **9 个源文件在用**（base.njk / a11y.css / base.css / components/_card.css /
+     components/_nav.css / pages.css / paper-reader.css / home-chart.js / main.js），
+     而**只有 `scripts/screenshot*.js` 提到它**（那是工具，不是门禁）。
+   - 现状**其实是好的**：`a11y.css` 有全局压住块
+     （`animation-duration/transition-duration: 0.01ms !important`）、
+     `components.css`/`pages.css` 用 `@media (prefers-reduced-motion: no-preference)` 兜、
+     `main.js` 读 `matchMedia` ⇒ 缺的是**没人看守**。
+
+### C. 改进点一：产物洁净度 —— CI 侧自证 ＋ 门禁看守（DP22 / DP23）
+
+- **`.github/workflows/deploy.yml`**
+  - strip 步骤**去掉 `|| true`**（失败必须让 build 红）；
+  - strip 之后**新增硬断言步骤**「Assert no macOS resource forks in artifact」
+    （数 `._*` / `.DS_Store`，非 0 ⇒ `::error::` + `exit 1`），与既有 CNAME 断言同构。
+- **`scripts/check-deploy-target.cjs`**
+  - **DP22**：strip 步骤必须在 / 失败不许被 `|| true` 吞 / 必须排在 `upload-pages-artifact` **之前**；
+  - **DP23**：strip 之后必须有那道自证；
+  - `jobs.length === 0` 时**整段跳过**（DP9b 已报「读不到 job」⇒ 同一件事只让一条判据说话）。
+- **`scripts/test-deploy-target.cjs`**：夹具补 strip + 断言 + upload 步骤；
+  新增 **N98**（strip 没了）/ **N99**（`|| true` 吞失败）/ **N100**（断言没了）/
+  **N101**（判绿：等价写法 `!= "0"`）/ **N104**（strip 整块挪到上传之后）
+  + 负对照 **N102**（卸 DP22）/ **N103**（卸 DP23）。
+- **`scripts/check-artifact-hygiene.cjs`**：**文件头改成实话** —— 本门禁只「跳过」`._*`；
+  真正守着的是 workflow 的 strip ＋ DP22/DP23；并记下「此前这里写的是
+  『已有门禁守着』—— **那是假的**」。
+
+### D. 改进点二：减少动效 —— 新门禁 RM1–RM5
+
+**新门禁 `scripts/check-reduced-motion.cjs`**（独立字母体系 RM*，与既有各族均不同名）：
+
+- **RM1 整站兜底必须在** —— 必须存在 `@media (prefers-reduced-motion: reduce)` 块，
+  且块里有一条**通配选择器**（`*`）的规则，**且同时压住动画与过渡**。
+  - 口径是**整站级**而不是「每个样式表各有一个」：CSS 全站共享，
+    `print.css` 有 1 transition + 1 animation 却**没有**自己的 reduce 块
+    （被 `a11y.css` 的通配兜底罩住）⇒ **按文件判必然假红**。
+  - 为什么非要**通配**：只有通配兜底才挡得住「后来新加的动效」。
+  - 为什么要求**两侧都压**：只压 transition、不压 animation 的块挡不住后来新加的 keyframes。
+- **RM2 滚动驱动动画必须被显式门控** —— 凡 `animation-timeline` 的声明必须落在
+  `@media (prefers-reduced-motion: no-preference)` 里。
+  - 理由：滚动驱动动画的进度由滚动位置决定，**`animation-duration` 压不住它**
+    ⇒ 通配兜底对它**无效** ⇒ 只能靠 `no-preference` 整块关掉。
+- **RM3 JS 侧动效必须读偏好** —— 含 `requestAnimationFrame` 的 JS 必须出现
+  `prefers-reduced-motion`（JS 驱动的动画完全不受 CSS 媒体查询管）。
+- **RM4 覆盖度自证** —— 样式表数 / 脚本数不得低于下限，且至少一张样式表真含动效。
+- **RM5 多份兜底不得分叉** —— `base.css`（内联进 head，先到）与 `a11y.css`
+  （异步换装，后到）各有一份兜底 ⇒ 一旦内容分叉，**实际生效的那份取决于加载顺序**，
+  而不是取决于作者写了什么。
+
+**自测 `scripts/test-reduced-motion.cjs`**（**RS0–RS16 共 17 档**）：
+
+- 7 档判红（RS1/RS2 → RM1；RS3 → RM2；RS4 → RM3；RS5 → RM4；RS6 → RM5；RS11 → RM3）
+- 5 档**判据级负对照**（RS12–RS16：卸掉某条判据 ⇒ 同一夹具转绿）
+- 5 档**假红清单边界**（RS7 `print.css` 有动效无自有 reduce 块 ⇒ 绿；
+  RS8 `@supports (animation-timeline: …)` 是**特性查询**不是声明 ⇒ 绿；
+  RS9 `animation-timeline: none` 是显式关闭 ⇒ 绿；
+  RS10 JS 注释里的 `requestAnimationFrame` 不算真在用 ⇒ 绿；
+  RS11 偏好只写在注释里**不算读过** ⇒ 判红）
+- **红因归属纯净性断言** + **覆盖度自证**（RM1–RM5 每条都至少一档能证明它会变红）
+  + **原件指纹自证**（注入全程只在副本上做，仓库源码与门禁原件一个字节都没变）。
+
+**接线**：`package.json` 两个 script + build 链（`check:reduced-motion` 紧跟
+`check:print-theme-selftest`）、`scripts/lib/selftest-slots.cjs` 登记 RS0–RS16、
+`README.md` 命令表补两行。
+
+### E. 顺带修掉的一处遗留（上一场次埋的）
+
+- 隔离克隆整链 build 时被 **Markdown 表格门禁（TBL2）**判红：README 第 128/129 行
+  里的行内代码 span 含**裸竖线**（`|| true`）⇒ GFM 里那一行会被切成多格，
+  **后面几格的内容整体左移错列、尾部被丢弃**。
+  ⇒ 修法：把竖线转义成 `\|`（**纯编码修复**，渲染后显示内容逐字不变）。
+  ⚠️ 这是**上一场次改 README 时埋下的**，本场次被门禁当场抓住 —— 这正是那道门禁的价值。
+
+### F. 验证
+
+- 隔离克隆（`/tmp/mh_ci4` + Node 22.23.4 + npm 官方源 + `replace-registry-host=always`）
+  整链 `npm run build` **exit 0**（**3m33s**，链 **126** 段）。
+- `node scripts/check-reduced-motion.cjs` exit 0；`node scripts/test-reduced-motion.cjs` exit 0（17 档）；
+  经包装器 `run-selftest.cjs` 跑，静态清单守卫 17 条编号完全一致。
+- `node scripts/check-readme.cjs` exit 0（判据编号对账 **26** 组）；
+  `node scripts/check-gates-wired.cjs` exit 0（62 个门禁脚本全部可达）；
+  `node scripts/check-selftest-guard.cjs` exit 0（64 个自测、1626 条档位号双向自洽）。
+- **手工探针 9 组**（提交前在临时副本上实测，每条判据都会咬）：
+  ① 删两份兜底 ⇒ RM1 红；② 兜底只剩颜色类声明 ⇒ RM1 红；
+  ③ 滚动动画失去 `no-preference` 门控 ⇒ RM2 红（**2 处**，不是 `@supports` 里那处特性查询）；
+  ④ JS 不读偏好 ⇒ RM3 红；⑤ 样式表只剩 1 张 ⇒ RM4 红；
+  ⑥ 两份兜底分叉 ⇒ RM5 红；⑦ 注释里的 `requestAnimationFrame` ⇒ 绿；
+  ⑧ `animation-timeline: none` ⇒ 绿；⑨ 偏好只写在注释里 ⇒ RM3 红。
+
+### G. 待本人介入
+
+- ⚠️ **本轮未 push** ⇒ 累计 **4 笔**未 push（上轮 2 笔 + 本轮 2 笔）。
+- **待拍板 7 / 56 / 57 / 58 / 59 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 仍开，一律不代拍**。
+  ⚠️ 其中 **待拍板 7（部署时机）** 的前提是：那 334 笔**已经 push**、线上**已经更新**（11-05 15:49）。
+- 本轮**不新增待拍板**（两个改进点都是纯技术改进，不含取舍）。
