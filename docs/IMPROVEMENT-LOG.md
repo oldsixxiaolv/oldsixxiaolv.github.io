@@ -34415,3 +34415,244 @@ exFAT 的 `._*` 资源叉过滤**只写一遍**。
 - **待拍板 7 / 56 / 57 / 58 / 59 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 仍开，一律不代拍**。
   ⚠️ 其中 **待拍板 7（部署时机）** 的前提是：那 334 笔**已经 push**、线上**已经更新**（11-05 15:49）。
 - 本轮**不新增待拍板**（两个改进点都是纯技术改进，不含取舍）。
+
+## 2026-11-09 · 巡检轮次：让正文里读者看到的每一个 DOI 都可点（DL1–DL4）
+
+### A. 本轮定位
+
+- 本轮**两个改进点**，都落在**读者直接感知**的那一侧：
+  ① **正文里的 DOI 从死文本变成可点的溯源入口**（构造层加一条渲染规则）；
+  ② 给这条不变式装上门禁（DL1–DL4）＋ 自测（10 档）。
+- 换轴的理由：上一场次收尾时的判断是「门禁轴接近榨干」—— 连续 6 轮改动
+  **没有一轮让线上 HTML 变过一个字节**；而 FlowUs 待办台账第 1 条恰恰是
+  **「摘要按 DOI 单取」**（溯源动作的锚）⇒ 本轮把轴换到**内容 / 呈现**。
+- 本轮**只改与 DOI / 正文溯源相关的字节**（构造层一处 ＋ 模板两处 ＋ 正文若干处，另加 §E 的三处内容修正）⇒ 站内其它字节零变化（见 §F 的逐字节比对）。
+
+### B. 体检（2026-11-09 10:30 场次逐项实测）
+
+**仓库与部署**
+
+- `HEAD = 471b937`；`origin/main == 22add56` ⇒ **累计 5 笔未 push**
+  （`0120985` / `df3ee60` / `298795d` / `1580c40` / `471b937`）。
+- ⚠ **纠正上一场次日志里的过时说法**：那里写「线上仍是 2026-10-16 旧部署、
+  `/papers/` 等路由 404」。本场次实测（`curl -I` + 七条 URL 逐条）⇒
+  线上**已是 2026-11-05 的部署**（`last-modified: 2026-11-05T15:49:31Z`），
+  七条 URL（`/` `/papers/` `/blog/` `/about/` `/publications.bib` `/publications.ris`
+  `/feed.xml`）**全 200** ⇒ 那段话说的是 11-05 之前的状态，**本轮订正**。
+- 线上响应头：HSTS `max-age=31556952` ✔、`cache-control: max-age=600`、
+  `access-control-allow-origin: *`；**仍无** CSP / X-Frame-Options /
+  X-Content-Type-Options / Referrer-Policy / Permissions-Policy
+  ⇒ 这一格只能靠响应头（要代理）⇒ 仍属**待拍板 57**，**不代拍**。
+
+**防攻击面复核（结论：已被门禁饱和覆盖，本轮无新增缺口）**
+
+- CI 供应链：6 个 action **已全部 pin 到 commit SHA**（`actions/checkout` /
+  `setup-node` / `configure-pages` / `upload-pages-artifact` / `deploy-pages` /
+  `download-artifact`），`persist-credentials: false` 已设、workflow 级
+  `permissions` 只剩 `contents: read`、触发器只有 `push main` ＋ `workflow_dispatch`
+  ⇒ 已有发布落点门禁（DP*）守着 ⇒ **不重复登记**。
+- 产物洁净度（`._*` / `.DS_Store`）、第三方外域、目标空白的 `rel`、草稿泄露、
+  `javascript:` / `data:` 注入面 ⇒ **均已覆盖**（上一场次刚补了两格）。
+- `src/assets/fonts/` 的空目录问题**已不存在**：`src/assets/fonts/.gitkeep`
+  早已入库（D100 修的）⇒ 干净克隆不缺目录 ⇒ cron prompt 里那条老提示本轮复核为**过时**。
+
+**本轮的真发现（内容轴，读者可感知）**
+
+**同一个 DOI，在两个地方得到两种待遇** —— 实测产物逐页核对：
+
+- 首页 / about 页 / 论文页：DOI 是**可点链接**（`https://doi.org/…` ＋ `target` ＋ `rel`）；
+- **三篇博客：8 处 DOI 全是 `<code>` 死文本** ——
+  markdown-it 的 `linkify` 只认 http/https/mailto/ftp/www.，
+  **不认裸 DOI**（`10.5281/zenodo.14632156` 没有方案名，不是一个 URL）；
+  而正文里当时又把 DOI 写成行内代码 ⇒ 连「像不像链接」都不是；
+- **论文页另有两处**（Zenodo 数据集 DOI、Code Ocean capsule DOI）是纯文本，
+  而**同一页下面**那行 “All versions:” 的 DOI **却是链接** ⇒ 同一页两种待遇。
+
+⇒ 共 **10 处死文本 DOI**。读者在学术站上看到一串 DOI 却点不动，只能手抄。
+
+### C. 改进点一：渲染层一处实现 ⇒ 正文里的裸 DOI 自动成链
+
+**新文件 `scripts/lib/doi-links.cjs`**（markdown-it 插件，core 规则层）：
+
+- **为什么放 core 规则层、而不是加一条 inline 规则**：inline 规则拿不到
+  「这段文字是不是已经在某个链接里」这个上下文 ⇒ 会把 `[10.1/x](url)` 的
+  **链接文字**也包一层 ⇒ 产出嵌套 `<a>`（坏 HTML）。core 规则拿得到整条
+  token 流，可以按 `link_open` / `link_close` 配对判断深度。
+- **三条口径**（改动它等于改契约）：
+  ① 只处理**可见文本**里的裸 DOI —— 行内代码、围栏代码、HTML 属性、
+     JSON-LD 一律不碰（那些不是读者读的正文）；
+  ② 已经在链接里的 DOI **不重复包**；
+  ③ 生成的链接带 `target="_blank"` ＋ `rel="noopener noreferrer"`
+     （与站内其它外链同一口径）。
+- **不做手写 markdown 链接**：手写 ＝ 手抄 URL ＝ 第二份副本（改了真源忘改正文就漂移）；
+  做成规则后，**以后新写的正文只要写出裸 DOI 就自动成链**，不需要人记得补链接
+  ⇒ 这就是「一处实现，将来自动纳入」。
+
+**接线踩坑（当场被 build 抓住，值得记）**：Eleventy 3.1.6 的
+`setLibrary(engineName, libraryInstance)` 收的是**一个库实例**（不是回调！）
+⇒ 我第一次传了回调进去 ⇒ 渲染时 `mdlib.render is not a function`
+⇒ **整站 0 个文件写出来**（`npm run build` 在 eleventy 那一步直接 fatal）。
+正解是 **`amendLibrary(engineName, callback)`**（Eleventy 源码
+`UserConfig.js:862` 的注释原话：“These callbacks run on both libraryOverrides
+and default library instances”）。
+⚠ 这正是本仓反复修的「看起来在、其实没生效」那一族 —— **第一次接线是错的**。
+
+**三处构造层改动**：
+
+1. `eleventy.config.js`：给正文用的 markdown-it 实例挂上插件（`amendLibrary`）；
+   filter 用的那个实例也挂（`about.md` 由它渲染 ⇒ 数据集 DOI 同样可点）。
+2. 三篇博客正文：去掉 DOI 外面那层反引号（4 ＋ 1 ＋ 3 处）⇒ 由规则接管。
+3. `src/_includes/layouts/paper.njk`：两处纯文本 DOI 改成链接
+   （Zenodo 数据集 DOI、Code Ocean capsule DOI）。
+
+### D. 改进点二：门禁 DL1–DL4 ＋ 自测 10 档
+
+**新门禁 `scripts/check-doi-links.cjs`**（独立字母体系 DL*）：
+
+- **DL1 正文可见的 DOI 必须可点** —— 产物每个 HTML 页面里，**可见文本**中出现的
+  每一个 DOI，都必须被一个 `<a href="https://doi.org/<同一个 DOI>">` 包住；
+  **链接指向别的 DOI 也判红**（点过去看到的不是引用的那一条）。
+  ⚠ **不算可见文本**的三类：HTML **属性值**（`<meta name="citation_doi">` 是
+  机器读的字段）、HTML **注释**、`<script>` / `<style>` 内部。
+  ⚠ **`<pre>` 里的 DOI 也不算** —— 论文页的 BibTeX / RIS **导出块**是读者要
+  **复制**的，给它加链接会污染复制出来的文本（粘到文献管理软件里就带上一堆 `<a>`）。
+  ⇒ 「读者可见」与「读者要复制」是两种文本，必须分开对待。
+  ⚠ 行内 `<code>` **不豁免** —— 本轮要修的正是「作者随手用反引号把 DOI 包起来」
+  这一类（那不是代码样本，只是排版习惯）。
+- **DL2 DOI 链接必须带安全属性** —— `target="_blank"` 与
+  `rel="noopener noreferrer"` 两个 token 都要在（与站内其它外链同一口径：
+  会开新浏览上下文的链接必须带这两个 token）。
+- **DL3 覆盖度自证 ＋ 门禁自己没被卸掉** —— 至少扫到 1 个页面、1 处可见 DOI、
+  1 个 doi.org 链接（三者任一为 0 ⇒ 判红：「没报错」与「没问题」长得一模一样）；
+  另外 `package.json` 的 build 链里必须真的有本门禁。
+- **DL4 扫描器自证** —— 合成样例走**同一条**扫描与判定路径：裸 DOI 判红、
+  同 DOI 的链接判绿、别的 DOI 的链接判红、`<script>` / 属性 / 注释 / `<pre>`
+  里的 DOI 不算。任何一条不成立 ⇒ 判红（一条**永远不会红**的判据给出
+  「看起来很确定的绿」，比没有判据更坏）。
+- 门禁**自带** HTML 扫描器与 DOI 识别，**不 import** 构造层的
+  `scripts/lib/doi-links.cjs` —— 用被检查方自己的函数判自己，判据就没有独立性；
+  两边各写一套是故意的（构造层管「怎么渲染」，门禁管「渲成了什么」）。
+
+**自测 `scripts/test-doi-links.cjs`**（**10 档：DL0 / DL1 / DL1b / DL2 / DL2b /
+DL3 / DL3b / N1 / N2 / N3**）：
+
+- 6 档判红 ＋ 4 档判绿；含 **3 档判据级负对照**（把门禁副本里的 `DLn_ON`
+  改成 false ⇒ 同一夹具**转绿**，证明那条红确实是它判出来的）；
+- **红因归属纯净性断言**（每档红只许出现自己那一条判据的编号）；
+- **覆盖度自证**（DL1–DL4 每条都至少有一档能证明它会变红）；
+- **假红清单**四档（**必须判绿**）：BibTeX / RIS 导出块（`<pre>`）里的 DOI、
+  `<script>` / `<style>` / HTML 注释 / 属性值里的 DOI；
+  **必须判红**：正文里的裸 DOI、链接指向别的 DOI、链接缺 rel、链接缺 target；
+- **原件指纹自证**（注入全程只在临时目录的副本上做，仓库里的门禁原件一个字节都没变）。
+
+**接线**：`package.json` 两个 npm script ＋ **build 链**（接在 `check:citation-meta-selftest`
+之后 —— 门禁扫的是产物 ⇒ 必须在 eleventy 之后）＋ `scripts/lib/selftest-slots.cjs`
+登记 10 个档位号 ＋ README 两行。
+
+
+### E. 顺带修掉的三处内容错配（体检实测坐实，不是推测）
+
+体检时另派一个**只读**子代理把**三篇博客 × 论文 × 批注 × 真源 JSON × site.js**
+逐条对了一遍（88 处数值与事实陈述）⇒ 查出 **1 处真矛盾 ＋ 2 处口径错**，
+本轮一并修掉（都属于「读者点过去看到的名字 / 数字对不上」这一族）：
+
+1. **博客把 Zenodo v1.0 的数据集名配了 v2.0 的 DOI** ——
+   `src/content/blog/trmm-stage-dependent-lightning/index.md` 原写
+   「*Thunderstorms stage identification*, Zenodo v2.0, DOI 10.5281/zenodo.18041880」。
+   **一手核实（DataCite API）**：
+   `10.5281/zenodo.18041880` ＝ **v2.0**，登记标题是**论文标题**
+   （“New Insights from TRMM Legacy: …”，2026 登记）；
+   而 “Thunderstorms stage identification” 是 **v1.0** 记录
+   `10.5281/zenodo.16662144`（2025）的标题 ⇒ 原句把
+   **v1.0 的名字 ＋ v2.0 的版本号 ＋ v2.0 的 DOI** 拼在了一起 ——
+   这正是 `src/_data/site.js` 自己明文禁止的组合；
+   **读者点开那个 DOI 看到的是论文标题，不是博客写的那个名字**。
+   ⇒ 改法：博客改用 v2.0 的登记标题，并补一句「论文里按旧名引用」
+   （与论文页 `paper.njk` 的说法**同源同口径**）。
+2. **博客指向论文页的那句漏了 81% 真正所在的位置** ——
+   实测产物：81% 那句在**论文页的 Plain Language Summary 区块**里，
+   **不在摘要里**（`citation_abstract` 的 meta 里查无 81%）⇒
+   按原句「论文页带着摘要」去找的读者**在摘要里找不到这个数**
+   ⇒ 补上 "the plain-language summary"。
+3. **举例越界**：博客写「a degree of longitude near 40 N does not carry the same
+   weight as one near 30 N」，而**区域框是 32-50 N**，30 N 在框外 ⇒
+   改成 45 N / 35 N（两个都在框内，原理不变）。
+
+⚠ **同轮核实、但本轮不改的**（如实登记，避免下轮重复查）：
+
+- **「52.42-55.81 mm/day」（博客正文）与「52.4-55.8」（首页图注）是同一事实的
+  两种字符串**：博客用的是各年代值（`panels[1].decadal`）精确到位的最小 / 最大值，
+  首页图注用的是 `summary.earlierRx1dayRange`（一位小数）⇒ **两个都不错**，
+  但读者会以为口径不同 ⇒ 要统一得改 `extremePrecip.json` 的那个字段
+  （会牵动 HC9 那组门禁）⇒ **本轮不动**。
+- **「two decades after launch」**：TRMM 1997-11-27 发射、2015-04-08 退役，
+  论文 2026 年发表 ⇒ 从发射算起是 **28.5 年**；那句话在**论文页与博客里是同一句**
+  （改要同改）⇒ **属作者行文口径，本轮不代改**，登记在建议里。
+- **`readingTime`（5 / 6 / 6）**：仓库内无真源；实测 `| readingTime` 过滤器
+  **全仓无人调用**（它是按字符数算的，为中文设计）⇒ 页面显示的就是手写数字，
+  **无法判错** ⇒ 不动。
+
+### F. 验证
+
+- **隔离克隆**（`/tmp/mh_d1` ＋ Node 22.23.4 ＋ npm 官方源 ＋ `replace-registry-host=always`）
+  整链 `npm run build` **exit 0**（**3m29s**，链 **128** 段）。
+- **负对照**：门禁对**修前的产物**跑 ⇒ 逐条点名 **10 处死文本 DOI** ＋
+  1 处「门禁没接线」⇒ exit 1；修后跑 ⇒ **exit 0**
+  （扫了 9 个页面、13 处可见 DOI、13 个 doi.org 链接 ⇒ **每一处可见 DOI 都是链接**）。
+- 自测 10 档全绿（6 判红 ＋ 4 判绿，含 3 档判据级负对照）。
+- `node scripts/check-selftest-guard.cjs` exit 0（**65 个自测 / 1636 条档位号** 双向自洽）；
+  `node scripts/check-readme.cjs` exit 0（判据编号对账 **27** 组）。
+- **产物逐字节比对**（修前 vs 修后）：**只有 6 个文件不同** ——
+  3 篇博客 ＋ 论文页（DOI 变成链接）＋ `feed.xml` / `robots.txt`（构建时间戳）；
+  逐行看差异（博客 10 / 2 / 14 行、论文页 5 行），**每一处差异要么是 DOI 链接本身，
+  要么是 §E 的三处内容修正**，其余字节一字未动（无内容漂移）。
+
+### G. 外部学习（一手核实，1 条）
+
+**Crossref《Display guidelines for Crossref DOIs》（2017-03 版，2021-04-21 最后更新）**
+—— https://www.crossref.org/display-guidelines/ （本轮直接抓取原文核对）：
+
+- “When displaying DOIs, it's important to follow these display guidelines.
+  Crossref DOIs should: **always be displayed as a full URL link in the form
+  `https://doi.org/10.xxxx/xxxxx`**; **not be preceded by `doi:` or `DOI:`**;
+  not use *dx* in the domain name part of DOI links; and we recommend HTTPS
+  (rather than HTTP).”
+- “Crossref links should be displayed as the full URL link **wherever the
+  bibliographic information about the content is displayed**.”（目录 / 摘要 /
+  全文 HTML 与 PDF / “How to Cite This” / “Anywhere users are directed to a
+  permanent, stable, or persistent link to the content.”）
+- “many users don't know what a DOI is, but they know what a link is…
+  A fully linked DOI enables this, wherever it appears.”
+
+⇒ 这是本轮改进点的**权威依据**：DOI 应当**以链接形态**出现，
+而不是一串需要手抄的字符 —— 与本轮实测到的「10 处死文本」正好对上。
+
+⚠ **口径差异（不掩盖）**：Crossref 的 canonical 形态是「**链接文字就是完整 URL**」
+（`https://doi.org/10.xxxx/…`）；本站沿用既有口径（论文页 / 首页的 DOI 一律写成
+`DOI ↗` / `Data ↗` 这种短标签链接），本轮正文里保留 **DOI 串本身作链接文字**
+（读者要能一眼看到并复制 DOI 串），`href` 指向 `https://doi.org/<DOI>`。
+理由：① 与站内其它外链口径一致；② 读者拿到的是**可复制**的 DOI 串而不是一串 URL。
+⇒ **本轮不改成完整 URL 形态**：那会让散文里出现两倍长度的噪声。
+⚠ 这条口径**若本人另有偏好，是一条可改的取舍**（改渲染层一行即可，门禁不用动）。
+
+### H. FlowUs 参考（★ 本轮参考了哪一条、怎么用的 / 为何不适用）
+
+- **参考了「待办台账」第 1 条「摘要按 DOI 单取」**（关联：极端降水文献速览）
+  ＋ **「心跳汇总」2026-11-04 节的「真实气象论文 PDF 的三个结构事实」**
+  （⇒ 摘要改按 DOI 单独取，不要从全文切段）。
+- **怎么用的**：这两条讲的是**文献速览流水线**（另一条线的产出），不是本站代码；
+  但它们指向同一件事 —— **DOI 是溯源动作的锚**。本轮把它落到**站点侧**：
+  「读者在正文里看到的每一个 DOI，都要能一键回到原始记录 / 数据集」。
+  **没有硬套**：速览流水线本身本轮未动，也没有为了「参考了」而改本轮的方向。
+- **未采用的**：「库体检加资产率」「判定器选代价小的一侧」与本站无关；
+  「多文档对比自己写」在台账里已标「建议关掉」（已被覆盖）⇒ 本轮不碰。
+
+### I. 待本人介入
+
+- ⚠ **本轮未 push** ⇒ 累计 **7 笔**未 push（上轮 5 笔 ＋ 本轮 2 笔）。
+- **待拍板 7 / 56 / 57 / 58 / 59 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 仍开，一律不代拍**。
+  ⚠ 其中 **待拍板 7（部署时机）** 的前提已经成立：那 334 笔**已经 push**、
+  线上**已经更新**（11-05 15:49）—— 本轮实测复核确认。
+- 本轮**不新增待拍板**（两个改进点都是纯技术改进，不含取舍）；
+  §F 末尾那条「DOI 链接文字要不要改成完整 URL」**不是取舍**（Crossref 的 canonical
+  形态有明文，但本站既有口径是短标签链接，本轮沿用并在此写明差异）。
