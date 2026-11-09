@@ -49,15 +49,15 @@ record](../reading-a-daily-precipitation-record/)).
 
 - **Dataset** - CHM_PRE V2.1.1: daily precipitation on a 0.1-degree grid for
   1960-2025, in mm/day, by Jinlong Hu, Chiyuan Miao and Qi Zhang (Beijing
-  Normal University). Data DOI `10.5281/zenodo.14632156`. Dataset paper:
+  Normal University). Data DOI 10.5281/zenodo.14632156. Dataset paper:
   *An upgraded high-precision gridded precipitation dataset for the Chinese
   mainland considering spatial autocorrelation and covariates*, Earth System
-  Science Data 17(8), 3987-4004 (2025), DOI `10.5194/essd-17-3987-2025`.
+  Science Data 17(8), 3987-4004 (2025), DOI 10.5194/essd-17-3987-2025.
 - **Region** - the box 32-50 N, 110-120 E, with 13,896 land gridpoints inside
   it. The dataset's own land mask already excludes Mongolia and the sea, so
   the area is mainland China only.
 - **Weighting** - area-weighted by cos(latitude), so a degree of longitude near
-  40 N does not carry the same weight as one near 30 N.
+  45 N does not carry the same weight as one near 35 N.
 - **Extreme day** - a wet day (a day with at least 1 mm of precipitation) above
   that gridpoint's own 95th percentile of its wet-day amounts over 1960-2025.
 - **R95p (panel A)** - annual precipitation on those days, averaged over the
@@ -93,5 +93,5 @@ of the two. Ranking or binning years needs the full-precision values.
   and where it stops being meaningful.
 - [North China precipitation, 1960-2025](../../#north-china-precip) - the chart
   on the home page, with the yearly series behind these numbers.
-- CHM_PRE data DOI `10.5281/zenodo.14632156`; dataset paper DOI
-  `10.5194/essd-17-3987-2025`.
+- CHM_PRE data DOI 10.5281/zenodo.14632156; dataset paper DOI
+  10.5194/essd-17-3987-2025.

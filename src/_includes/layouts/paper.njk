@@ -301,7 +301,11 @@ layout: layouts/base.njk
            读者点进去看到的就是它。论文引用里那条的写法（citeTitle）不同，
            下面单独说明，两个标题都摆出来，读者自己对得上哪一条。 #}
         <a href="{{ pub.software.url }}" target="_blank" rel="noopener noreferrer">{{ pub.software.registeredTitle or pub.software.label }}</a>
-        <span class="paper-availability__meta">Zenodo · v{{ pub.software.version or "—" }} · {{ pub.software.license or "" }} · DOI {{ pub.software.doi }}</span>
+        {# ⚠️ DOI 必须是**链接**（2026-11-09 场次）：这一行原本把 DOI 写成
+           纯文本，于是「读者看到的 DOI」在论文页上是死文本（点不动），
+           而同一页下面那行 "All versions:" 的 DOI 却是链接 ⇒ 同一页两种待遇。
+           门禁 DL1 守着这条不变式（scripts/check-doi-links.cjs）。 #}
+        <span class="paper-availability__meta">Zenodo · v{{ pub.software.version or "—" }} · {{ pub.software.license or "" }} · DOI <a href="https://doi.org/{{ pub.software.doi }}" target="_blank" rel="noopener noreferrer">{{ pub.software.doi }}</a></span>
         {%- if pub.software.registeredTitle and pub.software.citeTitle and pub.software.registeredTitle != pub.software.citeTitle %}
         {# ⚠️ 同一个 Zenodo 概念允许改标题，v2.0 发布时把标题改成了论文标题；
            而论文参考文献表里那条引用用的是 v1.0 时期的写法。两边都成立，
@@ -360,7 +364,7 @@ layout: layouts/base.njk
       <dt>Reproducible capsule</dt>
       <dd>
         <a href="{{ pub.capsule.url }}" target="_blank" rel="noopener noreferrer">Code Ocean capsule</a>
-        <span class="paper-availability__meta">Code Ocean · v{{ pub.capsule.version or "—" }} · {{ pub.capsule.license or "" }} · DOI {{ pub.capsule.doi }}</span>
+        <span class="paper-availability__meta">Code Ocean · v{{ pub.capsule.version or "—" }} · {{ pub.capsule.license or "" }} · DOI <a href="https://doi.org/{{ pub.capsule.doi }}" target="_blank" rel="noopener noreferrer">{{ pub.capsule.doi }}</a></span>
         <span class="paper-availability__note">Code, data and the compute environment are packaged together, so the analysis can be re-run as published.</span>
         {%- if pub.capsule.citeTitle %}
         <pre class="paper-cite__bibtex paper-availability__bibtex" id="paper-bibtex-capsule" tabindex="0">{{ pub.capsule | resourceBibtex("software") }}</pre>

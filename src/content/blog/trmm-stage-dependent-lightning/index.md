@@ -80,12 +80,16 @@ becomes a stage label.
 - **Paper** - *New Insights From TRMM Legacy: Stage-Dependent Relationships
   Between Lightning and Convective Structure in Thunderstorms Over Tropical
   Africa*, Journal of Geophysical Research: Atmospheres 131(11), e2026JD046836
-  (2026), DOI `10.1029/2026JD046836`. The
+  (2026), DOI 10.1029/2026JD046836. The
   [paper page](../../papers/trmm-thunderstorm-stages/) on this site carries the
-  abstract, the keywords and the data-availability section.
-- **Dataset** - *Thunderstorms stage identification*, Zenodo v2.0, DOI
-  `10.5281/zenodo.18041880` (concept DOI `10.5281/zenodo.16662143` for all
-  versions), licensed CC BY 4.0.
+  abstract, the plain-language summary, the keywords and the data-availability
+  section.
+- **Dataset** - *New Insights from TRMM Legacy: Stage-Dependent Relationships
+  Between Lightning and Convective Structure in Thunderstorms Over Tropical
+  Africa*, Zenodo v2.0, DOI 10.5281/zenodo.18041880 (concept DOI
+  10.5281/zenodo.16662143 for all versions), licensed CC BY 4.0. Cited in the
+  paper as "Thunderstorms stage identification" - the Zenodo record was
+  re-titled to match the paper when this version was published.
 - **Code** - the analysis pipeline is on GitHub:
   <https://github.com/oldsixxiaolv/Manuscript_Lvyh>.
 - **Author** - affiliations, skills and contact details are on the

@@ -31,6 +31,10 @@ const { renderChartPanel } = require("./scripts/lib/chart-svg.cjs");
 // 构建期 CSS 注释剥除器（D37）：源文件保留注释（维护者的笔记），
 // 产物剥掉（访客的带宽）。理由与实现见该文件开头。
 const { stripProductCssComments } = require("./scripts/lib/css-comments.cjs");
+// DOI 自动溯源链接（2026-11-09 场次）：正文里的裸 DOI 渲染成
+// <a href="https://doi.org/…" target="_blank" rel="noopener noreferrer">。
+// 理由与口径见该文件开头。
+const { doiLinkPlugin } = require("./scripts/lib/doi-links.cjs");
 // 草稿判定（唯一真源 src/eleventy-draft.cjs）—— 构建期用的两件套与
 // 「附件该不该复制」用的判定必须同一套口径，否则两处会打架。
 const { isDraftDir } = require("./src/eleventy-draft.cjs");
@@ -1650,8 +1654,25 @@ module.exports = function (eleventyConfig) {
   /* ---------- 5. markdown filter（11ty v3 默认 Markdown 模板引擎已内置，
                           这里额外注册一个 filter，便于在 Nunjucks 字符串上调用）*/
   const MarkdownIt = require("markdown-it");
-  const md = new MarkdownIt({ html: true, linkify: true, typographer: true });
+  // ⚠️ 这个实例**也**挂上 DOI 自动链接：about.md 由它渲染，
+  //    里面的数据集 DOI 应当与博客正文一样可点（同一份口径）。
+  const md = new MarkdownIt({ html: true, linkify: true, typographer: true }).use(doiLinkPlugin);
   eleventyConfig.addFilter("md", (value) => (value ? md.render(String(value)) : ""));
+
+  /* ---------- 5a-bis. 正文（src/content 下的 .md）的 DOI 自动链接 ----------
+     ⚠️ **必须用 `amendLibrary`，不能用 `setLibrary`**（2026-11-09 场次实测踩过）：
+        Eleventy 3.1.6 的 `setLibrary(engineName, libraryInstance)` 收的是
+        **一个库实例**（不是回调！）⇒ 传回调进去 ⇒ 渲染时
+        `mdlib.render is not a function` ⇒ **整个站点 0 个文件写出来**
+        （实测：`npm run build` 在 eleventy 那一步直接 fatal）。
+        `amendLibrary(engineName, callback)` 才是「往既有实例上挂插件」的口子
+        （Eleventy 源码 UserConfig.js:862 的注释原话：
+        "These callbacks run on both libraryOverrides and default library instances"）。
+        回调只挂插件、不改任何默认选项 ⇒ 11ty 原有的渲染口径一个字不变。
+  */
+  eleventyConfig.amendLibrary("md", (mdLib) => {
+    mdLib.use(doiLinkPlugin);
+  });
 
   /* ---------- 5a. chartPanel filter：画一个数据面板的 inline SVG ----------
      {{ extremePrecip | chartPanel(panel) | safe }}

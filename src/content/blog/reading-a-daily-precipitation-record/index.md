@@ -101,4 +101,4 @@ full-precision values, not the published copy.
   this region.
 - [North China precipitation, 1960-2025](../../#north-china-precip) - the chart
   on the home page.
-- Dataset: CHM_PRE V2.1.1, data DOI `10.5281/zenodo.14632156`.
+- Dataset: CHM_PRE V2.1.1, data DOI 10.5281/zenodo.14632156.

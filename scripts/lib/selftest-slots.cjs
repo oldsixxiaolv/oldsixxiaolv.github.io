@@ -333,6 +333,9 @@ const SLOTS = {
     "PT7a", "PT7b", "PT7c", "PT8", "PT9", "PT10", "PT11", "PT12",
     "PT13", "PT14", "PT15"
   ],
+  "test-doi-links.cjs": [
+    "DL0", "DL1", "DL1b", "DL2", "DL2b", "DL3", "DL3b", "N1", "N2", "N3"
+  ],
   "test-reduced-motion.cjs": [
     "RS0", "RS1", "RS2", "RS3", "RS4", "RS5", "RS6", "RS7",
     "RS8", "RS9", "RS10", "RS11", "RS12", "RS13", "RS14", "RS15",
