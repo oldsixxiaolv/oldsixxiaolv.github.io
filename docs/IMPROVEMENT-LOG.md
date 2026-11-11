@@ -34656,3 +34656,152 @@ DL3 / DL3b / N1 / N2 / N3**）：
 - 本轮**不新增待拍板**（两个改进点都是纯技术改进，不含取舍）；
   §F 末尾那条「DOI 链接文字要不要改成完整 URL」**不是取舍**（Crossref 的 canonical
   形态有明文，但本站既有口径是短标签链接，本轮沿用并在此写明差异）。
+
+## 2026-11-11 · 巡检轮次：把首页那张降水图**原样嵌进那篇讲同一份数据的博客**，并给「图出现在不止一个页面」装上门禁（HC10–HC12）
+
+### A. 本轮定位
+
+- 本轮**两个改进点**，都落在**读者直接感知**的那一侧：
+  ① **图不必跳页看** —— 首页那张华北极端降水图，现在**原样**嵌进
+     `blog/north-china-extreme-precipitation/`（这篇文章讲的每个数就是这张图的数据）；
+  ② 给「这张图现在不止出现在一个页面」这件事**装上门禁**（HC10/HC11/HC12）＋ 自测（8 档）。
+- 关键约束：**不是复制一份图**，而是**复用首页那个 partial**
+  （`src/_includes/partials/extreme-precip.njk`）＋ **同一份真源**
+  （`src/_data/extremePrecip.json`）⇒ 两处永远是同一张图，不会各自漂移。
+  「同款图各抄一份」正是最容易产生两份数值不一致的做法 —— 门禁 HC10 守的就是这个。
+- 本轮**只改与图相关的字节** ⇒ 站内其它字节零变化（§F 有逐文件比对）。
+
+### B. 体检（2026-11-11 10:30 场次逐项实测）
+
+**仓库与部署**
+
+- `HEAD = f0fc798`；`origin/main == 22add56` ⇒ **累计 7 笔未 push**
+  （`0120985` / `df3ee60` / `298795d` / `1580c40` / `471b937` / `a22f7ec` / `f0fc798`）。
+- 线上复核：`last-modified: 2026-11-05T15:49:31Z`；8 条 URL **全 200**。
+- 响应头：HSTS `max-age=31556952` ✔、`cache-control: max-age=600`、
+  `access-control-allow-origin: *`；**仍无** CSP / X-Frame-Options /
+  X-Content-Type-Options / Referrer-Policy / Permissions-Policy
+  ⇒ 这一格只能靠响应头（要代理）⇒ 仍属**待拍板 57**，**不代拍**。
+- ⚠ **cron prompt 里的三处老话，本轮逐条复核为「过时」**：
+  ① 「线上还是 10-16 旧部署」—— 线上 11-05 已部署；② 「actions 没 pin SHA」——
+  **早已全部 pin 到 commit SHA**；③ 「`src/assets/fonts/.gitkeep` 没入库」——
+  **早已入库**（D100 修的）。⇒ 那三条提示该删了（**本轮没改 cron 配置**，见 §J）。
+
+**防攻击面复核（结论：已被 64 道门禁饱和覆盖，本轮无新增缺口）**
+
+- 供应链：锁文件 **130 个包全部有 integrity**、全部来自 `registry.npmmirror.com`、
+  **无 git / tarball 来源**；`.npmrc` 只有 `ignore-scripts=true`；
+  `deploy.yml` 里唯一的 `${{ }}` 是 `steps.deployment.outputs.page_url`（非攻击者可控）
+  ⇒ **已覆盖**（不重复登记）。
+- 客户端类：全仓**无** service worker / `postMessage` / Worker ⇒ **不适用**；
+  clickjacking ⇒ 已登记**待拍板 57**；`target=_blank` 的 `rel` ⇒ GA1/GA2 已覆盖。
+
+### C. 改进点①：图不必跳页看（复用同一个 partial，不是复制）
+
+- **做法**：文章 front matter 写 `precipChart: true` ⇒ 详情页 layout（`detail.njk`）
+  在 `.detail__body` **首部** include 首页那个 partial；不写这个开关就不渲染。
+- **为什么放正文之前**：文章正文是 markdown，**无法在段落中间插 Nunjucks**；
+  而「图在前、文在后」正好是这篇的读法（先看图，再看它意味着什么）。
+- **图为什么能单独工作**：`home-chart.js` 是 **scope-based**
+  （`scope.querySelectorAll(PANEL_SELECTOR)`）⇒ 同一份脚本可在任意页面跑；
+  SVG 是 `viewBox 360×236` ＋ `width="100%"` ⇒ 窄栏不溢出。
+- **产物零副作用**：这几行用了 Nunjucks 的空白控制 ⇒ **没有 `precipChart` 的文章，
+  产物与加这张图之前逐字节相同**（实测，见 §F）。
+- ⚠ **本轮踩到的坑（第一次 build 直接红）**：注释里写 Nunjucks 的空白控制**字面量**
+  会**提前闭合注释** ⇒ 后半句被当成标签解析，报 `unknown block tag`。
+  改法：**注释里不要出现那两个记号的字面量**。
+  （这一条值得记住：它是「注释内容被当成模板语法」的一般形态。）
+
+### D. 改进点②：图表门禁从「只扫首页」扩到「图出现在不止一个页面」（HC10–HC12）
+
+- **HC10 同一张图在每个页面上必须逐字相同** —— 比的是 `<figure class="chart">` **块**，
+  不是整页（脚本路径本就该随页面深度不同）。
+  ⚠ **M30 是这条的边界负对照**：只改图块**以外**的字节必须**判绿**。
+- **HC11 带图的非首页页面必须带交互脚本，且 import specifier 必须解析到
+  `assets/js/home-chart.js`** —— 相对路径随页面深度不同，写错了就是
+  「图在、但点不动」的**静默失效**（浏览器报不出错，页面看着完好）；
+  **bare specifier 判红**（本仓没有 import map，浏览器解析不了）。
+- **HC12 front matter 的声明与产物必须对上（双向）** —— 声明了要图却没出现在产物里、
+  产物里多出一张没人认领的图，**都判红**。
+- 自测：`test-home-chart.cjs` 的夹具扩到「第二个带图页面 ＋ 可切换的文章源目录
+  （`CHART_SRC_DIR`）」，新增 **M25–M32 共 8 档** ⇒ 档位 **25 → 33**。
+  ⚠ 夹具的第二页是**由注入后的首页派生**的 —— 只改首页的注入必须同步重派生，
+  否则会**假红**（M13 的教训）。
+- 登记：`scripts/lib/selftest-slots.cjs` 登记 M25–M32 ⇒ 档位总数 **1636 → 1644**。
+- README：`check:home-chart` 行改为「判据 **HC1–HC12**」并说明三条新判据
+  （RD6 逼出来的：README 里列的判据编号必须与门禁源码**完全一致**，
+  且**不得引用别家门禁的判据号**）。
+
+### E. 门禁自己抓到的一处：改了 layout 却没改架构文档
+
+- 隔离克隆整链 build **第一次就红在 IAC12**：
+  「文档「/blog/{slug}/」这一节漏列了 partials/extreme-precip.njk」。
+- 这是**门禁按设计生效**：详情页 layout 里多了一个真实存在的区块，
+  而信息架构文档那一节的「区块锚点」清单必须**逐个列出来**
+  （IAC11 管「写了但没有」，IAC12 管「有但没写」）⇒ 文档 §4.3.1 补上该锚点即绿。
+
+### F. 验证
+
+- **隔离克隆整链 build exit 0**（Node 22.23.4，干净克隆 ＋ 130 包 `npm ci`，
+  全程零网络依赖）。
+- **产物差异逐文件比对**（同 HEAD 基线 vs 本轮改动，各跑一次 Eleventy 再 `diff -rq`）：
+  只有 **3 个文件**不同 ——
+  ① `blog/north-china-extreme-precipitation/index.html`（+105 行 = 那张图）；
+  ② `feed.xml`（只有 `lastBuildDate`）；③ `robots.txt`（只有 `generated-at`）。
+  ⇒ **其余产物逐字节未变**（含另外两篇博客页）。
+- **两处图块逐字相同**：`sha256` 前 16 位一致，长度同为 15,683 字节。
+- **文章页交互脚本**：`await import("./../../assets/js/home-chart.js")`
+  （首页是 `"./assets/js/home-chart.js"`）⇒ HC11 实测通过。
+- `node scripts/check-home-chart.cjs` exit 0（HC1–HC12 全绿）；
+  `check:home-chart-selftest` **33 档全绿**；
+  `check:selftest-guard` exit 0（65 个自测 / 1644 条档位号）；
+  `check:readme` exit 0（判据编号对账 28 组）。
+
+### G. 技能盘点：拿 Cloudflare 的 `security-audit-skill` 当**第二把尺子**
+
+- 读了它的 README ＋ `SUPPLY-CHAIN-AND-RELEASE.md` ＋ `CLIENT-SIDE.md` 的攻击类清单，
+  **逐类对照本仓 64 道门禁** ⇒ **未发现未覆盖的真缺口**。
+- 它的**设计原则**里有一条对本轮有用：
+  「**Defense-in-depth gaps are not vulnerabilities.** If Layer A prevents the attack,
+  the absence of Layer B is a hardening note.」
+  ⇒ 这正好解释了为什么**待拍板 57**（缺 CSP / XFO 等响应头）**不该被当成「真缺陷」催着修**：
+  静态站的第一层（GitHub Pages ＋ 静态文件）已经挡住大部分攻击面，
+  缺第二层是**加固建议**不是漏洞 ⇒ **继续不代拍**。
+- **本轮不安装、不落地**这个技能：静态站的攻击面已被现有门禁饱和覆盖，
+  且该技能要的是「隔离 agent ＋ 沙箱 ＋ 覆盖台账」的重流程，与本仓的规模不成比例。
+  **只把它当尺子用，不把它当依赖装上。**
+
+### H. FlowUs 参考（★ 本轮参考了哪一条、怎么用的 / 为何不适用）
+
+- 本轮**读取成功**（`flowus_read.py` exit 0，自证通过：6 个子页非空、4 张多维表、
+  文本 **42,783** 字符），快照落在
+  `~/Documents/Research_Progress/flowus_snapshots/minimax-20261111T183024Z.md`。
+- ⚠ **「待办台账」5 条与上一场次逐条相同 ⇒ 本轮无新增适用项。**
+- 新出现的两段内容（「心跳汇总 11-10」「未解决项盘点第 2 期」）**全部是本人论文项目
+  的材料**（引文作者名、GRL 投稿项、cc3d 副本、IMERG 分层）⇒ **与本站无关**，
+  本轮不参考、也不硬套。
+- **明确不做的一件事**：不给 FlowUs 台账条目补「页码锚点」——
+  页码数据不在本仓内，**编造页码就是造假** ⇒ 宁可不补。
+
+### I. 外部学习（本轮最多 3 条，本轮只留 1 条）
+
+- ★ **Cloudflare `security-audit-skill` 的那条设计原则**（一手核实：仓库 README
+  「Design principles」节原文）：「Defense-in-depth gaps are not vulnerabilities」
+  ⇒ 落法：**本仓缺响应头那一类，只能记成「加固建议」，不能记成「缺陷」**；
+  判断标准是「**第一层是否已经挡住**」，不是「清单上还有几项没打勾」。
+- ⚠ **诚实边界**：① 本轮**未取到** W3C CSP3 里「`frame-ancestors` 不能用 `<meta>` 交付」
+  的一手原文（整页抓取被截断）⇒ 要把它写进待拍板 57 的理由，**必须重新定向抓取核实**；
+  ② 上面那条原则的**适用范围**是「审计结论的分级」，不是「可以不修响应头」的许可证 ——
+  真有可利用路径时，得先有「Layer A 挡住了」这个前提。
+
+### J. 待本人介入
+
+- ⚠ **本轮未 push** ⇒ 累计 **9 笔**未 push（上轮 7 笔 ＋ 本轮 2 笔：代码/模板 ＋ 文档）。
+- ⚠ **cron prompt 里那三条过时的老话**（见 §B）**本轮没改** —— 改 cron 配置不在本场次
+  授权范围内，**要本人点头**。
+- **待拍板 7 / 56 – 68 仍开，一律不代拍**（本轮**不新增**待拍板）。
+- 两条**口径取舍**继续挂着（上轮已登记，此处只指路，**不重复登记**）：
+  ① 「52.42-55.81 mm/day」（博客正文）与「52.4-55.8」（首页图注）是同一事实的两种字符串 ——
+  要统一得改 `extremePrecip.json` 的字段（会牵动 HC9 那组门禁）；
+  ② 「two decades after launch」实为 **28.5 年**（TRMM 1997-11-27 发射 / 2015-04-08 退役），
+  那句话在**论文页与博客里是同一句**，改要同改。
