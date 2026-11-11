@@ -34749,6 +34749,15 @@ DL3 / DL3b / N1 / N2 / N3**）：
   ① `blog/north-china-extreme-precipitation/index.html`（+105 行 = 那张图）；
   ② `feed.xml`（只有 `lastBuildDate`）；③ `robots.txt`（只有 `generated-at`）。
   ⇒ **其余产物逐字节未变**（含另外两篇博客页）。
+- ⚠ **口径说明（免得下一个人以为这段写错了）**：上面这个「3 个文件」是**工作树层面**的比对
+  —— 同一份 git 历史、同一 HEAD，派生时间戳不动。
+  **提交之后再比**，会变成 **6 个文件**：另外两篇博客页的 JSON-LD `dateModified`
+  ＋ `sitemap.xml` 里的 `lastmod` 也会变。
+  原因：`lastCommitTime` 取的是**依赖闭包里最晚的提交时间**，而这三篇博客页的依赖闭包
+  **包含本轮改过的 `layouts/detail.njk`** ⇒ 提交那一刻闭包时间前移 ⇒ 三篇的
+  `dateModified` / `lastmod` 一起更新。
+  ⇒ 这三条是**提交时间派生量**，不是内容改动；**除此之外产物仍逐字节未变**。
+  （顺带说明：这个偏移是**语义正确**的 —— layout 变了，页面渲染结果确实变了。）
 - **两处图块逐字相同**：`sha256` 前 16 位一致，长度同为 15,683 字节。
 - **文章页交互脚本**：`await import("./../../assets/js/home-chart.js")`
   （首页是 `"./assets/js/home-chart.js"`）⇒ HC11 实测通过。
