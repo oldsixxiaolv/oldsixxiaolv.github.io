@@ -270,7 +270,12 @@ Hero：项目封面 + 标题 + 起止时间 + 角色
 结构是 `.detail__head`（h1 + 日期 / 阅读时长 / 主题标签）→ `.detail__body`（正文）→
 `.detail__pager`（有上一篇 / 下一篇时才渲染）→ `.detail__back`（返回列表）。
 
-区块锚点：`.detail__head` · `.detail__body` · `.detail__pager` · `.detail__back`
+`.detail__body` **内部**首部可以嵌一块可选的降水图：文章 front matter 写
+`precipChart: true` 才渲染 `partials/extreme-precip.njk` —— 用的是**首页那张图的
+同一个 partial**、同一份真源（`src/_data/extremePrecip.json`）⇒ 两处永远是同一张图；
+不写这个开关就不渲染 ⇒ 该区块对绝大多数文章不存在。
+
+区块锚点：`.detail__head` · `.detail__body` · `.detail__pager` · `.detail__back` · `partials/extreme-precip.njk`
 
 **它没有目录、没有批注面板** —— 这两样是论文页 reader（`src/assets/js/paper-reader/`）的能力；
 公式渲染全站都没有，代码高亮也只有 reader 里有（且要与批注数据一起挂载）。

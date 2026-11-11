@@ -15,7 +15,7 @@
  *   （这正是门禁里留 SITE_DIR / CHART_DATA_PATH / CHART_JS_PATH / CHART_CSS_PATH
  *     这四个开关的原因：没有它们，自测就只能去改仓库文件，改坏了就是事故。）
  *
- * 二十五档：
+ * 三十三档（M0–M32）：
  *   M0 基线（原样）                  → 必须**全绿**（证明这套判据不是空跑）
  *   M1 读数里的数与数据文件对不上     → HC2
  *   M2 画布不可聚焦（删掉 tabindex）  → HC3
@@ -41,6 +41,14 @@
  *   M22 改一个 Mann-Kendall p 值                → HC9-3
  *   M23 改一个 summary 派生量                   → HC9-4
  *   M24 清空 precision.roundedTies 的并列登记    → HC9-3（并列没登记 ⇒ 解不出来）
+ *   M25 第二个页面的图与首页不是逐字相同        → HC10（同图在两处长得不一样）
+ *   M26 第二个页面带着图却没有交互脚本          → HC11（图在、但点不动）
+ *   M27 第二个页面的模块路径指向别的文件        → HC11
+ *   M28 第二个页面的 import specifier 是 bare   → HC11（真实踩过的坑）
+ *   M29 第二个页面用了首页的相对深度            → HC11
+ *   M30 只改了图块**之外**的字节                → **必须判绿**（HC10 比的是图块，不是整页）
+ *   M31 源里声明了要图，产物里却没有那一页      → HC12（声明没兑现）
+ *   M32 产物里有那一页，源里却没有声明          → HC12（多出一张没人认领的图）
  *
  * ⚠️ M13 这一档是**故意判绿**的，理由写在这里，别当成漏网：
  *   HC7 守的是「产物与真源不漂移」。如果有人把**两边一起**改错
@@ -75,8 +83,27 @@ for (const [label, p] of [
   }
 }
 
+/* 第二个「带图的页面」夹具 —— 图现在不止出现在首页（HC10/HC11/HC12）。
+   它按真实情况造：文章页在 /blog/<slug>/ 下（深度 2）⇒ 交互脚本的
+   import 路径必须比首页多两级 "../" ⇒ 正好是本组判据要守的那件事。 */
+const FIXTURE_SLUG = "north-china-extreme-precipitation";
+const HOME_SPECIFIER = 'import("./assets/js/home-chart.js")';
+const PAGE2_SPECIFIER = 'import("../../assets/js/home-chart.js")';
+
+const homeHtml = fs.readFileSync(SITE_HOME, "utf8");
+if (!homeHtml.includes(HOME_SPECIFIER)) {
+  console.error(
+    `首页图表自测失败：首页产物里找不到交互脚本的 import（${HOME_SPECIFIER}）—— 坏跑。`
+  );
+  process.exit(1);
+}
+
 const original = {
-  html: fs.readFileSync(SITE_HOME, "utf8"),
+  html: homeHtml,
+  // 第二个带图页面：正文与首页逐字相同，只有脚本路径按页面深度改了
+  page2: homeHtml.replace(HOME_SPECIFIER, PAGE2_SPECIFIER),
+  // 对应的文章源（front matter 里声明了 precipChart）
+  src: `---\ntitle: "fixture"\nprecipChart: true\n---\n\n正文。\n`,
   data: fs.readFileSync(DATA, "utf8"),
   js: fs.readFileSync(JS, "utf8"),
   css: fs.readFileSync(CSS, "utf8"),
@@ -92,13 +119,31 @@ function run(mutate) {
   const cssPath = path.join(tmp, "pages.css");
 
   const parts = { ...original };
+  let next = null;
   if (mutate) {
-    const next = mutate(parts);
+    next = mutate(parts);
     if (!next) throw new Error("注入没有改变任何内容 —— 锚点不存在，这一档是坏跑");
     Object.assign(parts, next);
   }
+  // 第二个带图页面**默认由（可能被注入改过的）首页派生**：
+  // 只改脚本的相对路径，其余逐字照抄首页 ⇒ 正常情况下两页的图块必然相同。
+  // ⚠ 这一步是必要的：像 M13 那样「只改首页」的注入，若第二页还停在旧内容，
+  //   HC10 就会把「两页不同」当成缺陷报出来 —— 那是**夹具没跟上**，不是缺陷。
+  //   只有当注入**显式给了** page2 时才尊重它（M25–M30 改的就是它）。
+  if (!next || next.page2 === undefined) {
+    parts.page2 = parts.html.replace(HOME_SPECIFIER, PAGE2_SPECIFIER);
+  }
 
   fs.writeFileSync(path.join(siteDir, "index.html"), parts.html);
+  if (parts.page2 !== null && parts.page2 !== undefined) {
+    const d = path.join(siteDir, "blog", FIXTURE_SLUG);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, "index.html"), parts.page2);
+  }
+  // 文章源目录（HC12 拿它对账「声明 vs 产物」）
+  const srcDir = path.join(tmp, `src-${path.basename(siteDir)}`);
+  fs.mkdirSync(path.join(srcDir, FIXTURE_SLUG), { recursive: true });
+  fs.writeFileSync(path.join(srcDir, FIXTURE_SLUG, "index.md"), parts.src);
   fs.writeFileSync(dataPath, parts.data);
   fs.writeFileSync(jsPath, parts.js);
   fs.writeFileSync(cssPath, parts.css);
@@ -110,6 +155,7 @@ function run(mutate) {
       CHART_DATA_PATH: dataPath,
       CHART_JS_PATH: jsPath,
       CHART_CSS_PATH: cssPath,
+      CHART_SRC_DIR: srcDir,
     },
     encoding: "utf8",
   });
@@ -450,12 +496,103 @@ expectRed(
   "precision.roundedTies 里没登记"
 );
 
+/* ---------- 第二组：图出现在不止一个页面时（HC10 / HC11 / HC12，2026-11-11） ---------- */
+
+expectRed(
+  "M25 第二个页面的图与首页不是逐字相同（图变形了）",
+  (parts) => {
+    const after = replaceOnce(parts.page2, "data-chart-readout-main", "data-chart-readout-mainX");
+    return { page2: after };
+  },
+  "HC10"
+);
+
+expectRed(
+  "M26 第二个页面带着图却没有交互脚本（图在、但点不动）",
+  (parts) => {
+    const after = parts.page2.replace(
+      /<script type="module">[\s\S]*?home-chart\.js[\s\S]*?<\/script>/,
+      ""
+    );
+    if (after === parts.page2) throw new Error("注入锚点不存在：第二个页面的 module 脚本");
+    return { page2: after };
+  },
+  "HC11"
+);
+
+expectRed(
+  "M27 第二个页面的模块路径指向别的文件",
+  (parts) => {
+    const after = replaceOnce(
+      parts.page2,
+      'import("../../assets/js/home-chart.js")',
+      'import("../../assets/js/other-chart.js")'
+    );
+    return { page2: after };
+  },
+  "HC11"
+);
+
+expectRed(
+  "M28 第二个页面的 import specifier 是 bare（真实踩过的坑）",
+  (parts) => {
+    const after = replaceOnce(
+      parts.page2,
+      'import("../../assets/js/home-chart.js")',
+      'import("assets/js/home-chart.js")'
+    );
+    return { page2: after };
+  },
+  "HC11"
+);
+
+expectRed(
+  "M29 第二个页面用了首页的相对深度（少两级 ../）",
+  (parts) => {
+    const after = replaceOnce(
+      parts.page2,
+      'import("../../assets/js/home-chart.js")',
+      'import("./assets/js/home-chart.js")'
+    );
+    return { page2: after };
+  },
+  "HC11"
+);
+
+expectGreen(
+  "M30 第二个页面只改了图块**之外**的字节（图块仍逐字相同 ⇒ 必须判绿）",
+  (parts) => {
+    const after = replaceOnce(parts.page2, "</main>", "</main><p>多一句正文。</p>");
+    return { page2: after };
+  }
+);
+
+expectRed(
+  "M31 源里声明了要图，产物里却没有那一页",
+  (parts) => {
+    return { page2: null };
+  },
+  "HC12"
+);
+
+expectRed(
+  "M32 产物里有那一页，源里却没有声明（多出一张没人认领的图）",
+  (parts) => {
+    const src = parts.src.replace(/^precipChart:\s*true\s*$/m, "precipChart: false");
+    if (src === parts.src) throw new Error("注入锚点不存在：precipChart 声明");
+    return { src };
+  },
+  "HC12"
+);
+
 /* ---------- 收尾 ---------- */
 if (failed) {
   console.error(`\n首页降水图门禁自测**未通过**：${failed} 项不符预期。`);
   process.exit(1);
 }
 console.log(
-  "\n注入矩阵通过：25 档全部符合预期（基线绿；六类交互缺陷 + 六类出处缺陷 + 五类区域定义缺陷 + 六类统计量缺陷各自判红；" +
-    "M13 是**边界负对照**——真源与产物一起改错时门禁**判绿**，这是已知边界、不是漏网）。"
+  "\n注入矩阵通过：33 档全部符合预期（基线绿；六类交互缺陷 + 六类出处缺陷 + 五类区域定义缺陷 + 六类统计量缺陷各自判红；" +
+  "另有 **8 档新组**（HC10/HC11/HC12：图出现在不止一个页面时的同图一致性、交互脚本可解析性、声明与产物对齐）；" +
+    "M13 与 M30 是**边界负对照**——前者是真源与产物一起改错时门禁**判绿**（已知边界、不是漏网），" +
+    "后者证明 HC10 比的是**图块**而不是整页。"
 );

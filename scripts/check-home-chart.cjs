@@ -98,6 +98,12 @@ const JS_PATH = path.resolve(process.env.CHART_JS_PATH || path.join(ROOT, "src/a
 const CSS_PATH = path.resolve(process.env.CHART_CSS_PATH || path.join(ROOT, "src/assets/css/pages.css"));
 
 const HOME_HTML = path.join(SITE, "index.html");
+// 文章源目录（HC12 拿它对账「front matter 声明 vs 产物」）。
+// ⚠ 留这个开关是为了**自测**：自测要在临时目录里造一份「声明 + 产物」，
+//   才能证明 HC12 真的会因为「声明了却不生效」而变红。
+const SRC_DIR = process.env.CHART_SRC_DIR
+  ? path.resolve(process.env.CHART_SRC_DIR)
+  : path.join(ROOT, "src", "content", "blog");
 
 let problems = 0;
 function bad(msg) {
@@ -967,6 +973,204 @@ function maxDecimals(values) {
       );
     }
   }
+}
+
+
+/* ============================================================================
+ * HC10 / HC11 / HC12：这张图现在**不止出现在首页**（2026-11-11 场次新增）
+ *
+ * 起因：2026-11-11 把这张图**原样嵌进了那篇讲同一份数据的博客**（front matter
+ * 写 `precipChart: true`）⇒ 图第一次出现在**不止一个页面**上。
+ * 而本门禁此前**只读首页**（`HOME_HTML`）⇒ 新出现的那一处**零覆盖**：
+ * 图在文章页上变形了、或者交互脚本的相对路径在文章页上解析错了（于是
+ * 「图在、但点不动」），本门禁**看不见**。
+ * ⚠ 这正是本仓反复修的那一族：「新增了一处，却没人看守」。
+ *
+ * HC10 **同一张图在每个页面上必须逐字相同** ——
+ *   两处用的是同一个 partial、同一份真源 ⇒ 渲染出来必然逐字相同；
+ *   只要不相同，就说明有人手改了一处、或其中一处的数据源不一样。
+ *   口径：比 `<figure class="chart">…</figure>` 那一块（**不含**紧随其后的
+ *   `<script>` —— 脚本里的 import 路径**本来就应该**随页面深度不同）。
+ *   ⇒ 比逐字，不比「看起来一样」：读者看到的就是字节。
+ *
+ * HC11 **带图的非首页页面必须带交互脚本，且脚本必须解析到同一个模块** ——
+ *   2026-10-20 实测过的坑：import 的 specifier 写成 bare
+ *   （`assets/js/home-chart.js`）⇒ Chrome 抛 "Failed to resolve module
+ *   specifier" ⇒ **整张图静默失去交互**，而 build 与静态门禁**照样全绿**。
+ *   首页那一份由 HC6 守着；本条管的是**其余页面**（文章页的相对深度是 2，
+ *   specifier 必须是 URL-like 且解析后正好落在 `assets/js/home-chart.js`）。
+ *   ⇒ 「图在、但点不动」这一形态从此**当场判红**。
+ *
+ * HC12 **front matter 的声明与产物必须对上（两个方向）** ——
+ *   ① 声明了 `precipChart: true` 的文章，产物页里必须真的有图
+ *      （防止「模板里的 `{% if %}` 坏了 ⇒ 图不见了」而没人知道）；
+ *   ② 产物里带图的文章页，必须**有**对应的声明
+ *      （防止哪天多出一张没人认领的图）。
+ *   ⇒ 这条是「看起来在、其实没生效」那一族的照妖镜。
+ * ========================================================================== */
+
+/** 产物里所有带图的页面（图的存在标记 = 画布容器上的 data-chart-canvas）。 */
+function listChartPages() {
+  const out = [];
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (_) {
+      return;
+    }
+    for (const e of entries) {
+      if (e.name.startsWith("._")) continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.isFile() && e.name.toLowerCase().endsWith(".html")) {
+        const text = readOrNull(p);
+        if (text && text.includes("data-chart-canvas")) out.push({ file: p, html: text });
+      }
+    }
+  };
+  walk(SITE);
+  return out;
+}
+
+/** 抽 `<figure class="chart">…</figure>` 块（图本身，不含紧随其后的脚本）。 */
+function extractChartFigure(h) {
+  const m = /<figure class="chart">[\s\S]*?<\/figure>/.exec(h);
+  return m ? m[0] : null;
+}
+
+/** 抽页面里 module 脚本的 import specifier。 */
+function extractImportSpecifier(h) {
+  const scripts = h.match(/<script type="module">[\s\S]*?<\/script>/g) || [];
+  for (const s of scripts) {
+    const m = /import\(\s*["']([^"']+)["']\s*\)/.exec(s);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+/**
+ * 把相对 specifier 按**页面所在目录**解析成站点内路径。
+ * 只处理 URL-like（`/` / `./` / `../` 开头）；bare specifier 返回 null。
+ */
+function resolveInSite(spec, pageFile) {
+  if (!spec.startsWith("/") && !spec.startsWith("./") && !spec.startsWith("../")) return null;
+  if (spec.startsWith("/")) return spec.replace(/^\/+/, "");
+  const rel = path.relative(SITE, pageFile);
+  const dir = path.dirname(rel);
+  const segs = dir === "." ? [] : dir.split(path.sep);
+  for (const part of spec.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      segs.pop();
+      continue;
+    }
+    segs.push(part);
+  }
+  return segs.join("/");
+}
+
+/** 仓里声明了 `precipChart: true` 的文章（slug 取目录名，与 permalink 一致）。 */
+function listDeclaredChartArticles() {
+  const dir = SRC_DIR;
+  const out = [];
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch (_) {
+    return out;
+  }
+  for (const e of entries) {
+    if (!e.isDirectory()) continue;
+    const md = path.join(dir, e.name, "index.md");
+    const text = readOrNull(md);
+    if (text === null) continue;
+    if (/^precipChart:\s*true\s*$/m.test(text)) out.push(e.name);
+  }
+  return out;
+}
+
+const chartPages = listChartPages();
+const homePage = chartPages.find((p) => path.relative(SITE, p.file) === "index.html");
+const homeFigure = homePage ? extractChartFigure(homePage.html) : null;
+const declaredArticles = listDeclaredChartArticles();
+
+if (!homePage) {
+  bad("HC10 首页产物里没有图（data-chart-canvas）—— 图不见了。");
+}
+if (chartPages.length === 0) {
+  bad("HC10 一个带图的页面都没扫到 —— 门禁没有落到任何东西上。");
+}
+
+/* HC10：非首页的带图页面，图必须与首页逐字相同 */
+for (const p of chartPages) {
+  const rel = path.relative(SITE, p.file);
+  if (rel === "index.html") continue;
+  const fig = extractChartFigure(p.html);
+  if (fig === null) {
+    bad(`HC10 ${rel} 带着图的标记，却抽不出 <figure class="chart"> 块 —— 图残缺了。`);
+  } else if (homeFigure !== null && fig !== homeFigure) {
+    bad(
+      `HC10 ${rel} 的图与首页的图**不是逐字相同**的两块 —— ` +
+        `同一张图在两个页面长得不一样（读者会以为这是两张不同的图）。`
+    );
+  }
+}
+
+/* HC11：非首页的带图页面，交互脚本必须在、且必须解析到同一个模块 */
+for (const p of chartPages) {
+  const rel = path.relative(SITE, p.file);
+  if (rel === "index.html") continue; // 首页那一份由 HC6 守着
+  const spec = extractImportSpecifier(p.html);
+  if (spec === null) {
+    bad(
+      `HC11 ${rel} 带着图，却没有 import 交互模块的脚本 —— ` +
+        `「图在、但点不动」是静默失效（build 与其它门禁照样全绿）。`
+    );
+    continue;
+  }
+  const resolved = resolveInSite(spec, p.file);
+  if (resolved === null) {
+    bad(
+      `HC11 ${rel} 的 import specifier 是 bare（${spec}）—— ` +
+        `浏览器解析不了（ES 模块规范只认 URL-like），静默失去交互。`
+    );
+  } else if (resolved !== "assets/js/home-chart.js") {
+    bad(
+      `HC11 ${rel} 的 import specifier（${spec}）按该页面的目录解析到 ` +
+        `${resolved}，不是 assets/js/home-chart.js —— 模块路径错了。`
+    );
+  }
+}
+
+/* HC12：声明与产物必须对上（两个方向） */
+for (const slug of declaredArticles) {
+  const rel = path.join("blog", slug, "index.html");
+  const page = chartPages.find((p) => path.relative(SITE, p.file) === rel);
+  if (!page) {
+    bad(
+      `HC12 文章 ${slug} 的 front matter 声明了 precipChart: true，` +
+        `但产物 ${rel} 里没有图 —— 声明没兑现（模板里的条件多半坏了）。`
+    );
+  }
+}
+for (const p of chartPages) {
+  const rel = path.relative(SITE, p.file);
+  if (rel === "index.html") continue;
+  const slug = path.basename(path.dirname(p.file));
+  if (!declaredArticles.includes(slug)) {
+    bad(
+      `HC12 产物 ${rel} 带着图，但仓里 ${slug} 这篇文章没有声明 precipChart: true —— ` +
+        `多出一张没人认领的图。`
+    );
+  }
+}
+if (chartPages.length && !problems) {
+  ok(
+    `HC10/HC11/HC12 图在 ${chartPages.length} 个页面上都是同一张（逐字相同）、` +
+      `每处都带着能解析到 assets/js/home-chart.js 的交互脚本；` +
+      `front matter 声明的 ${declaredArticles.length} 篇文章与产物完全对上。`
+  );
 }
 
 if (problems) {

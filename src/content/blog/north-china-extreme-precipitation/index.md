@@ -9,6 +9,10 @@ date: 2026-10-23
 description: "Since 2020 a larger share of North China's annual precipitation has fallen on extreme days - a shift the 1960-2019 record alone cannot detect."
 excerpt: "A 66-year daily record over 32-50 N, 110-120 E shows the share of annual precipitation falling on extreme days jumping in the last six years, while the same signal is undetectable in 1960-2019 alone."
 readingTime: 5
+# 图：**这篇文章讲的每一个数就是这张图的数据** ⇒ 让读者为了看图跳到首页
+# 是本末倒置。置 true 即由详情页 layout 把首页那张图原样嵌进来
+# （同一份 partial、同一份真源 ⇒ 两处永远是同一张图）。
+precipChart: true
 tags: ["precipitation", "North China", "extreme events"]
 ---
 
