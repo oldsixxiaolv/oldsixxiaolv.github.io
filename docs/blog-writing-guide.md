@@ -88,6 +88,7 @@ tags: ["TRMM", "lightning", "radar"]
 | `readingTime` | 建议 | **纯数字** | 模板直接拼 `{{ readingTime }} min read` | 写成 `"12 min"` → 页面显示 `12 min min read` |
 | `tags` | 可选 | 字符串数组 | 列表卡主题标签（**最多显示 3 个**） | 见 §2.2 |
 | `cover` | 可选 | **文件名**（必须是 `cover.<ext>`） | 列表卡封面 | 见 §2.3 |
+| `relatedPaper` | 可选 | **论文键**（`src/_data/site.js` 里 `publications` 某条的 `key`） | 详情页底部渲染一栏「Related paper」（标题 / 期刊 / 年份 ＋ 直达论文页的链接）；论文页那侧按**同一个键**从集合里派生出一份「Technical notes on this work」清单 | 键名写错 ⇒ 那一栏**静默不渲染**（不报错、不炸构建）⇒ 读者那边就少了一条通往论文页的路。键必须真实存在（门禁 `check:related-links` 的判据 RL1 判红） |
 
 > **`description` 与 `excerpt` 是两个岗位，不能互相顶替**：
 > `description` 是**给搜索引擎看的一句话描述** —— 写进 `<meta name="description">`、

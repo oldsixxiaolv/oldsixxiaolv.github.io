@@ -392,6 +392,11 @@ const htmlFiles = allFiles.filter(
     ".paper-head__authors a",
     ".list-empty__body a",
     ".about-output__meta a",
+    // 论文页的「Technical notes」块（paper.njk 的 .paper-related__list）——
+    // 2026-11-12 场次新增：那一块里的条目是**站内链接**，而它不在上面那 5 个
+    // 容器里 ⇒ 全局 a 规则（无下划线）直接生效 ⇒ 链接只靠颜色区分。
+    // 把它登记进来 ⇒ 那一块必须自己有下划线规则（非颜色线索，WCAG 1.4.1）。
+    ".paper-related__list a",
   ];
 
   // 该页用到的样式：内联 <style> 块 + 外链 <link> 的 css 文件。
@@ -408,9 +413,31 @@ const htmlFiles = allFiles.filter(
     while ((m = styleRe.exec(html))) chunks.push(m[1]);
     const linkRe = /<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*>/gi;
     while ((m = linkRe.exec(html))) {
-      const href = m[1].split(/[?#]/)[0].replace(/^\.?\//, "");
-      if (!href) continue;
-      const p = path.join(SITE, href);
+      const raw = m[1].split(/[?#]/)[0];
+      if (!raw) continue;
+      // 外域样式表（Google Fonts 等）读不到，也不该读 —— 跳过。
+      if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("//")) continue;
+      /* ⚠️ href 必须**相对页面所在目录**解析 —— 浏览器就是这么做的。
+       *
+       * 早先这里写的是 `path.join(SITE, href.replace(/^\.?\//, ""))`，
+       * 那等于**永远相对站点根**解析 ⇒ 嵌套页（`/papers/x/` 是两层深，
+       * `/blog/` 是一层深）上的 `../../assets/css/components.css` 被解成
+       * `_site` **之外**的一个根本不存在的路径 ⇒ 那一份 CSS 被**静默丢掉**。
+       * 本仓几乎每一张页面都是嵌套页（页面 URL 带 baseURL 前缀），
+       * 于是产物级判据只看得见页内 `<style>` 块里的规则，
+       * **外链 CSS 里的下划线规则一律看不见** ⇒ 判据看起来在跑，其实在半瞎。
+       *
+       * 这个洞是被本轮的新容器 `.paper-related__list a` 顶出来的 ——
+       * 它的下划线规则住在 `_paper.css`（**外链**）里，而早先那 5 个容器的
+       * 规则都住在 `base.css`（**页内 `<style>` 内联**）里 ⇒ 洞一直藏着，
+       * 直到有一个规则住在外链里才暴露。
+       *
+       * 现在按浏览器的规则解析：相对路径相对**页面目录**，
+       * 以 `/` 开头的相对站点根；解到 `_site` 之外的一律不读。 */
+      const p = raw.startsWith("/")
+        ? path.resolve(SITE, raw.slice(1))
+        : path.resolve(SITE, path.dirname(rel), raw);
+      if (!p.startsWith(SITE + path.sep)) continue;
       if (fs.existsSync(p) && fs.statSync(p).isFile()) chunks.push(fs.readFileSync(p, "utf8"));
     }
     let css = stripComments(chunks.join("\n"));

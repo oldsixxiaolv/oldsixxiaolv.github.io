@@ -281,6 +281,36 @@ layout: layouts/base.njk
 
   {%- if pub %}
 
+  {# —— Technical notes（本站写的、把同一件事讲得更长的那篇）——
+     为什么需要它：论文页给的是**正式版本**（出版商存缴的摘要、Key Points、
+     正文、批注）。站内另有一篇**通俗技术笔记**讲的是同一份工作 ——
+     讲法更长、更慢、面向不熟悉这个题目的人。
+     此前**两边互不相识**：从 Google 落到论文页的读者拿不到那篇笔记，
+     读完笔记的读者也找不到它对应的正式论文。
+     ⚠️ **名单不是另写一份**：这里从 `collections.blog` 里按
+        「文章 front matter 声明的 relatedPaper == 本页的 pubKey」**派生**。
+        真源只有文章那一份声明（见 detail.njk 里同一段说明）
+        ⇒ 加一篇笔记、删一篇笔记，论文页自动跟着变，两边不会各自漂移。
+     ⚠️ 门禁 RL1–RL4 从**源**（front matter）与**产物**两头对账
+        （scripts/check-related-links.cjs）：声明与产物必须对上、
+        双向必须对称、链接必须可达。 -#}
+  {%- set relatedNotes = [] -%}
+  {%- for note in (collections.blog or []) -%}
+    {%- if note.data and note.data.relatedPaper and note.data.relatedPaper == pub.key -%}
+      {%- set _ = relatedNotes.push(note) -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- if relatedNotes.length -%}
+  <section class="paper-related" data-related-paper="{{ pub.key }}" aria-labelledby="paper-related-title">
+    <h2 id="paper-related-title">Technical notes on this work</h2>
+    <ul class="paper-related__list">
+      {%- for note in relatedNotes %}
+      <li><a href="{{ note.url | relUrl }}">{{ note.data.title }}</a></li>
+      {%- endfor %}
+    </ul>
+  </section>
+  {%- endif -%}
+
   {# —— 数据与代码可用性 ——
      学术主页上这块的权重很高：编辑和评委会直接找"数据在哪、代码在哪、
      能不能重跑"。三条资源各带 DataCite 登记的权威元数据（版本、许可），

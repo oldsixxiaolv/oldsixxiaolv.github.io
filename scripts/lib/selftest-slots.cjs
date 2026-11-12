@@ -59,6 +59,12 @@ const SLOTS = {
     "C0", "C0", "C1", "C1", "C1", "C2", "C2", "C3",
     "C3", "C4", "C4", "C5", "C5"
   ],
+  // a11y 门禁「外链样式表怎么解析」那一格的夹具自测。
+  //   AL0 基线 · AL1 外链 CSS 缺下划线 ⇒ A2 判红 · AL2 换回旧解析方式 ⇒ 转绿
+  //   （判据级负对照）· AL3 浏览器也解析不到的 href ⇒ A2 判红。
+  "test-a11y-links.cjs": [
+    "AL0", "AL1", "AL2", "AL3"
+  ],
   "test-about-dataset.cjs": [
     "AT0", "AT1", "AT2", "AT3", "AT4", "AT5", "AT6", "AT7",
     "AT8", "AT9", "AT10", "AT11", "AT12", "AT13", "AT14"
@@ -207,6 +213,12 @@ const SLOTS = {
     "M16", "M17", "M18", "M19", "M20", "M21", "M22", "M23",
     "M24", "M25", "M26", "M27", "M28", "M29", "M30", "M31",
     "M32"
+  ],
+  // 2026-11-12 场次新增：站内笔记 ↔ 论文互链门禁（判据 RL1–RL7）的注入矩阵。
+  //   L0 基线 · L1–L7 七档注入 · LC1–LC7 七档判据级负对照。
+  "test-related-links.cjs": [
+    "L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7",
+    "LC1", "LC2", "LC3", "LC4", "LC5", "LC6", "LC7"
   ],
   "test-identity-derivation.cjs": [
     "G0", "G1", "G2", "G3", "ID0a", "ID1a", "ID2a", "ID3a",

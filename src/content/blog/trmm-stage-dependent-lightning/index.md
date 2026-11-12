@@ -9,6 +9,13 @@ date: 2026-10-23
 description: "Pooling snapshot storms hides a stage-dependent lightning-structure relationship in TRMM thunderstorms; a K-means life-cycle classification recovers it."
 excerpt: "Pooling snapshot storms hides the lightning-structure relationship: a K-means stage classification over 16 years of TRMM observations recovers a correlation that stays stable and a slope that does not."
 readingTime: 6
+# 这篇讲的就是本站那篇已发表论文（JGR: Atmospheres, 2026）的同一件事 ——
+# 声明它，详情页底部就会给出「Related paper」一栏（标题 / 期刊 / 年份 + 直达
+# 论文页的链接），论文页也会反过来列出「Technical notes」把读者带回这里。
+# ⚠️ 真源是**文章自己 front matter 里的这一行** —— 论文页那侧是从集合里按这个
+#    键派生出来的，两边不会各说各话（门禁 RL1–RL4 守着这件事，见
+#    scripts/check-related-links.cjs）。键写错 ⇒ 论文页渲染不出来 ⇒ 门禁判红。
+relatedPaper: trmm-stages
 tags: ["lightning", "TRMM", "radar"]
 ---
 

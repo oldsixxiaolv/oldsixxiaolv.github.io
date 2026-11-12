@@ -397,3 +397,41 @@
 }
 .detail__back a:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
 
+
+/* ---------- 关联论文（可选；文章 front matter 写 relatedPaper 才出现） ----------
+   版式上刻意做成「正文之后的一张小卡片」而不是又一段正文：
+   它是**出口**（去正式论文那一页），不是这篇文章的内容。
+   ⚠️ 链接**不下划线样式由 base.css 的 `.detail a` 统一给**（正文链接带下划线是
+      WCAG 1.4.1 的非颜色线索，check-a11y A2 守着）——这里不要写
+      `text-decoration: none`，那会把那条规则覆盖掉。 */
+.detail__related {
+  margin-top: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--color-brand-300);
+  border-radius: var(--radius-lg);
+}
+.detail__related-label {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-sans-en);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.detail__related-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+.detail__related-title a { color: var(--text-primary); }
+.detail__related-meta {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}

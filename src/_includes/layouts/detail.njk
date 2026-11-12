@@ -111,6 +111,30 @@ layout: layouts/base.njk
     {{ content | safe }}
   </div>
 
+  {# —— 关联论文（可选）——
+     文章 front matter 写 `relatedPaper: <pubKey>` 即在此处渲染一条
+     「这篇笔记对应的那篇论文」的入口（标题 / 期刊 / 年份 + 直达论文页）。
+     为什么需要它：站内有一篇论文（TRMM 的分阶段闪电—结构关系），也有一篇
+     讲**同一件事**的通俗技术笔记。两件事此前**互不相识** ——
+       · 读者从 Google 落到论文页，看完摘要与正文，**找不到**那篇更长的
+         通俗笔记（本站没有站内搜索，读者只能靠导航一个个点）；
+       · 读者读完笔记，**看不到**它对应的正式论文是哪一篇（笔记正文里也没有
+         一条指向论文页的链接）⇒ 无法溯源、也无法一键跳到正式版本。
+     这对一个学术主页是实打实的缺口：**同一份工作的两种写法彼此失联**。
+     ⚠️ **真源只有一处**：文章 front matter 的 `relatedPaper`。
+        论文页那一侧（列出「Technical notes」）是**从集合里按这个键派生**的，
+        不是另写一份名单 ⇒ 两边不会各自漂移（门禁 RL1–RL4 守着：
+        声明与产物必须对上、双向必须对称、链接必须可达）。
+     ⚠️ 键写错 ⇒ `pubByKey` 取不到 ⇒ 这一栏**静默不渲染**（不是报错），
+        所以门禁必须从**源**（front matter）与**产物**两头对账，不能只看产物。 -#}
+  {%- set relatedPub = site.publications | pubByKey(relatedPaper) if relatedPaper else null -%}
+  {%- if relatedPub -%}
+  <aside class="detail__related" data-related-paper="{{ relatedPaper }}" aria-labelledby="detail-related-title">
+    <p class="detail__related-label" id="detail-related-title">Related paper</p>
+    <p class="detail__related-title"><a href="{{ ('/papers/' + relatedPub.slug + '/') | relUrl }}">{{ relatedPub.title }}</a></p>
+    <p class="detail__related-meta">{{ relatedPub.journal }} · {{ relatedPub.year }}</p>
+  </aside>
+  {%- endif -%}
   {% if prev or next %}
   {# prev/next 是 collection item，.url 不带 pathPrefix，必须过 url filter。 #}
   <nav class="detail__pager" aria-label="Previous / next">

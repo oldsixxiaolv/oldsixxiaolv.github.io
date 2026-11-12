@@ -275,7 +275,14 @@ Hero：项目封面 + 标题 + 起止时间 + 角色
 同一个 partial**、同一份真源（`src/_data/extremePrecip.json`）⇒ 两处永远是同一张图；
 不写这个开关就不渲染 ⇒ 该区块对绝大多数文章不存在。
 
-区块锚点：`.detail__head` · `.detail__body` · `.detail__pager` · `.detail__back` · `partials/extreme-precip.njk`
+`.detail__body` **之后**可以有一块可选的「关联论文」：文章 front matter 写
+`relatedPaper: <pubKey>`（键取自 `src/_data/site.js` 的 `publications`）才渲染
+`.detail__related` —— 一行标题（Related paper）＋ 论文标题（链到 `/papers/<slug>/`）
+＋ 期刊与年份。**真源只有文章 front matter 那一份声明**：论文页那侧的清单是从
+集合里按同一个键派生出来的，不是另写一份名单 ⇒ 两边不会各自漂移
+（门禁 `check:related-links` 判据 RL1–RL7 守着：声明与产物对上、双向对称、链接可达）。
+
+区块锚点：`.detail__head` · `.detail__body` · `.detail__related` · `.detail__pager` · `.detail__back` · `partials/extreme-precip.njk`
 
 **它没有目录、没有批注面板** —— 这两样是论文页 reader（`src/assets/js/paper-reader/`）的能力；
 公式渲染全站都没有，代码高亮也只有 reader 里有（且要与批注数据一起挂载）。
@@ -309,7 +316,13 @@ Hero：项目封面 + 标题 + 起止时间 + 角色
 `.paper-reader-wrap:not(:has(.annot-pane))` 那条规则生效 ⇒ 实际排版就是两栏
 （那条 CSS 注释里写了理由：硬按三栏排版，右侧会空出整整一列，正文被挤成窄带）。
 
-区块锚点：`.paper-head` · `.paper-keypoints` · `.paper-plain-language` · `.paper-abstract` · `.paper-figure` · `.paper-body` · `.paper-availability` · `.paper-meta-notes` · `.paper-cite` · `.paper-footer`
+区块锚点：`.paper-head` · `.paper-keypoints` · `.paper-plain-language` · `.paper-abstract` · `.paper-figure` · `.paper-body` · `.paper-related` · `.paper-availability` · `.paper-meta-notes` · `.paper-cite` · `.paper-footer`
+
+`.paper-related`（「Technical notes on this work」）在**正文之后、数据与代码可用性之前**：
+它列出站内那些声明了 `relatedPaper: <本页的 pubKey>` 的技术笔记。
+**名单不是另写一份** —— 模板从 `collections.blog` 里按那个键派生 ⇒ 加一篇笔记、删一篇笔记，
+这一栏自动跟着变。双向互链（笔记页 → 论文页 / 论文页 → 笔记页）由门禁
+`check:related-links`（判据 RL1–RL7）守着。
 
 ⚠️ **目录不在上面这一行里** —— 它由 `src/assets/js/paper-reader/toc.js` 在运行时插入
 `<aside class="paper-toc">`，模板里没有 ⇒ 不属于「区块锚点」这一层；
@@ -391,6 +404,7 @@ excerpt: A hands-on note on picking a region and downloading ERA5 for atmospheri
 readingTime: 8
 tags: [reanalysis, era5, data-assimilation]
 cover: cover.svg
+relatedPaper: trmm-stages
 ---
 ```
 
