@@ -34985,11 +34985,34 @@ DL3 / DL3b / N1 / N2 / N3**）：
   ⇒ **本轮不落**：落它等于**再加一道门禁**，超出本轮「1～2 个改进点」的额度，
   硬塞进来只会把这一轮的轴搅浑 ⇒ **列为下轮候选**（§H 的建议第 1 条），**不代本人拍板**。
 
-### G. 技能盘点
+### G. 技能盘点与外部学习
+
+**技能盘点**
 
 - 本轮实际用上：`Bash`（隔离克隆 / 逐字节比对 / 线上响应头与 9 条 URL / 门禁逐条实测）、
-  `Python`（定点改副本与批量改文档）、`curl`（线上核验，**不用 WebFetch** 以避开域名安全拦截）。
+  `Python`（定点改副本与批量改文档）、`curl`（线上核验与外部一手核实，**不用 WebFetch** 以避开域名安全拦截）。
 - **没有用 MCP**：`rea` 的逆向/浏览器观察能力与本轮的故障类型（模板与门禁逻辑）不匹配 ⇒ **不为用而用**。
+- ⚠️ **`WebSearch` 本轮不可用**：模型侧代理强制开启 thinking，与该工具的 `thinking.type="disabled"`
+  要求冲突（`invalid params … requires adaptive thinking`）⇒ 按库内既有做法**改用 `curl` 抓一手原文**。
+
+**外部学习（一手核实，1 条）**
+
+- ★ **GitHub 官方文档《About secret scanning》**：
+  「**Public repositories: Secret scanning runs automatically for free.**」
+  （https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning ，
+  本轮直接抓取原文核对）
+  ⇒ ⇒ **§F 那条「凭据不进仓」的下轮候选，性质变了**：
+  GitHub **已经**在本仓（公开仓）上**自动、免费**跑 secret scanning ⇒
+  所以那条候选的价值**不在于「补上 GitHub 没有的能力」**，而在两点：
+  ① **时机** —— GitHub 扫的是**已经推上去的提交**，而本仓当前有 **13 笔未 push**
+  ⇒ 未 push 的提交里若有凭据，GitHub **还看不见**；
+  ② **面** —— build 链的产出是**发布到公网域名**的产物 ⇒ 产物里的凭据是**公开的**
+  （哪怕 git 历史事后清理掉，产物已经在 CDN 上）⇒
+  **在 build 链里加一道本地扫描**，卡的是「**发布之前**」这一段。
+- 配套做法（一手核实自 gitleaks 的 README）：它既可以**直接作为 pre-commit hook** 装在仓里，
+  也可以作为 **GitHub Action**（gitleaks-action）跑。
+- ⚠️ **诚实边界**：本轮**没有核实** GitHub 的 **push protection** 对公开仓的可用性
+  （那一页抓取没拿到内容）⇒ **不下结论**，也不把它写进建议。
 
 ### H. 待本人介入
 
@@ -35002,7 +35025,9 @@ DL3 / DL3b / N1 / N2 / N3**）：
   ② 「two decades after launch」实为 **28.5 年**（TRMM 1997-11-27 发射 / 2015-04-08 退役），
   那句话在**论文页与博客里是同一句**，改要同改。
 - **建议（本轮不代拍）**：
-  1. **下一轮候选**：给本站加一道「凭据不进仓」的门禁（来源见 §F）——
-     本站是公开仓，这一格目前**既没有门禁、也没有实测记录**。
+  1. **下一轮候选**：给本站加一道「凭据**不发布**」的本地扫描（来源见 §F，性质见 §G）——
+     GitHub 已在本仓**自动免费**跑 secret scanning，所以这道门的价值**不在补能力**，
+     而在卡住那两段 GitHub 管不到的：**① 未 push 的提交**（本仓当前 13 笔）
+     **② build 产物**（要发布到公网域名的那一份）。
   2. **cron prompt 里那三条过时的老话**（「线上还是 10-16 旧部署」／「actions 没 pin SHA」／
      「`src/assets/fonts/.gitkeep` 没入库」）**至今没改** —— 改 cron 配置不在本场次授权范围内，**要本人点头**。
