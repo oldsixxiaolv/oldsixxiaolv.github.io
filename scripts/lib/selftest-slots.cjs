@@ -308,12 +308,12 @@ const SLOTS = {
     "NT8"
   ],
   "test-overflow-anchors.cjs": [
-    "A0", "A0", "A1", "A1", "A1", "A1", "A2", "A3",
-    "A4", "A5", "A6", "A7"
+    "A0", "A0", "A0", "A1", "A1", "A1", "A1", "A2", "A3",
+    "A4", "A5", "A6", "A7", "A8", "A8", "A8"
   ],
   "test-overflow-targets.cjs": [
-    "T0", "T1", "T1", "T1", "T1", "T2", "T3", "T4",
-    "T5"
+    "T0", "T0", "T1", "T1", "T1", "T1", "T2", "T3", "T4",
+    "T5", "T6", "T6", "T6"
   ],
   "test-overflow-widths.cjs": [
     "M1", "M2", "M2", "M1", "M1", "M1", "M1", "M1",
@@ -369,6 +369,16 @@ const SLOTS = {
   "test-sandbox-closure.cjs": [
     "SC0", "SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7",
     "SC8", "SC9", "SC10", "SC11", "SC12"
+  ],
+  // 凭据「不发布」门禁的自测（缺陷 D136 的配套）。
+  //   SK0 基线绿 · SK1 强特征凭据判红 · SK2 私钥块判红 · SK3 地址内嵌凭据判红
+  //   SK4 通用赋值形态判红 · SK5 产物面判红 · SK6 空扫描面判红（空跑防护）
+  //   SK7 豁免机制三档（缺 reason 判红 / 豁免私钥块判红 / 合法豁免转绿）
+  //   SK8 判据级负对照两档（卸掉某一条规则 ⇒ 对应注入转绿）。
+  //   ⚠️ 档位前缀用 **SK**（SC 已被 test-sandbox-closure.cjs 占用）。
+  "test-secrets.cjs": [
+    "SK0", "SK1", "SK2", "SK3", "SK4", "SK5", "SK6", "SK7",
+    "SK7", "SK7", "SK8", "SK8"
   ],
   "test-site-js.cjs": [
     "JT0", "JT1", "JT2", "JT3", "JT4", "JT5", "JT6", "JT7",
