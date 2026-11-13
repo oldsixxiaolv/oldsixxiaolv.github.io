@@ -378,7 +378,7 @@ const SLOTS = {
   //   ⚠️ 档位前缀用 **SK**（SC 已被 test-sandbox-closure.cjs 占用）。
   "test-secrets.cjs": [
     "SK0", "SK1", "SK2", "SK3", "SK4", "SK5", "SK6", "SK7",
-    "SK7", "SK7", "SK8", "SK8"
+    "SK7", "SK7", "SK8", "SK8", "SK9"
   ],
   "test-site-js.cjs": [
     "JT0", "JT1", "JT2", "JT3", "JT4", "JT5", "JT6", "JT7",

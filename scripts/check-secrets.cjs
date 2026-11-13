@@ -197,6 +197,21 @@ const GENERIC_RULES = [
       /[A-Z]/.test(v) &&
       /[a-z]/.test(v),
   },
+  {
+    /**
+     * UUID 形态的凭据（CDS / ERS 那种 API key 就是一串 UUID）。
+     *
+     * 为什么单独一条：上面那条要求值**同时**含数字、大写、小写 ⇒
+     * 而 UUID 里**只有小写十六进制与数字** ⇒ 上面那条**抓不到**它。
+     * ⇒ 实测依据：FlowUs「未解决项盘点」里登记着本人研究代码
+     *   （`test/Code/test.py`）**硬编码了一个 CDS API key** ⇒ 那枚 key 就是 UUID 形态
+     *   ⇒ 一道要抓凭据的门，**必须**抓得住这一种真实存在的形态。
+     * 精度：要求**整个值**就是 UUID（引号紧跟）⇒ 不会命中「句子里提到某个 UUID」那种情形。
+     */
+    id: "uuid-credential",
+    label: "凭据类键名被赋了一个 UUID 形态的值（CDS / ERS 那种 API key）",
+    re: /\b(?:api[_-]?key|secret[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|api[_-]?secret|password|passwd|pwd)\b["']?\s*[:=]\s*["']([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})["']/g,
+  },
 ];
 
 /* ---------- 豁免清单（SC5） ---------- */

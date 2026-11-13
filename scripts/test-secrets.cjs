@@ -303,6 +303,23 @@ try {
     );
   }
 
+  /* SK9：UUID 形态的凭据（CDS / ERS 那种 API key）⇒ 判红
+     ⚠️ 这一档的**由来**是一次真实的外部输入：FlowUs「未解决项盘点」里登记着
+     本人研究代码硬编码了一枚 **CDS API key** ⇒ 那枚 key 就是 **UUID 形态**
+     ⇒ 一道抓凭据的门**必须**抓得住这一种真实存在的形态
+     ⇒ 而通用那条判据要求值「同时含数字、大写、小写」，**UUID 里没有大写** ⇒ 抓不到
+     ⇒ 所以它单列一条规则（判据仍是 SC3 里的子形态）。 */
+  const f9 = makeFixture(tmp, {
+    name: "uuid",
+    srcExtra: `\nconst api` + `_key = "8f3a1c92-4d7b-4e15-9a02-3f6c8b71d4aa";\n`,
+  });
+  const r9 = runGate(GATE, path.join(f9, "_site"), null);
+  assert(
+    r9.code === 1 && /uuid-credential/.test(r9.out),
+    "SK9 UUID 形态的凭据（CDS / ERS 那种 API key）⇒ 判红",
+    `exit=${r9.code}`
+  );
+
   /* 门禁原件没被动过 */
   const GATE_SHA_AFTER = gateDigest(GATE);
   assert(
