@@ -16,7 +16,7 @@
  *     · 本地跑（npm run check:live）→ 巡检时一条命令出结论；
  *     · 部署后跑（CI 的 verify-live job）→ 部署完立刻知道线上对不对。
  *
- * 六条判据：
+ * 八条判据：
  *   L1 线上每个产物路由都返回 200（路由集**由本地 _site 推导**，不是手写清单）
  *   L2 线上 HTML 的 canonical / og:url 与本地**同路径**、且**指向本次部署的 origin**；
  *      另外逐条核对 **og:image** 与 **JSON-LD 里的站内口径**
@@ -28,6 +28,9 @@
  *   L7 线上**响应头**：HSTS 必须在且 max-age ≥ 1 年；HTML 页面的 content-type
  *      媒体类型必须是 text/html（抓「传输安全被降级」「页面被当成下载而不是渲染」）
  *      —— 这一条把此前**每轮手工 curl 一次**的复核变成自动告警（2026-10-28 场次）
+ *   L8 线上产物的**内容**与基准产物**逐字节一致**（只抹掉 origin 与构建时刻字段）
+ *      —— 前七条守的是**形状**（路由在不在、口径指向哪、路径集、能否解析、头对不对），
+ *      而"线上发出去的**正文**是不是当前这份产物的正文"**没人守**（2026-11-15 场次）
  *
  * ⚠️ **为什么 L2/L3/L4/L6 比的是"路径"而不是整串 URL**：
  *   整串比较把两种**不同的故障**混成一条红因：
@@ -352,7 +355,152 @@ const extraIn = (a, b) => {
   return out;
 };
 
-/* ---------- 六条判据 ---------- */
+/* ---------- L8 的比较器：逐字节比内容 ---------- */
+/**
+ * 每次构建**必变**的字段只有两处 —— 抹掉它们再比，其余一字不差。
+ *
+ *   robots.txt 的 `# generated-at:` —— eleventy.config.js 的 buildStamp filter
+ *     在构建那一刻生成 ⇒ 同一份源码构建两次，这一行就不一样。
+ *   feed.xml 的 `<lastBuildDate>` —— 同一个 buildStamp 的另一个出口。
+ *
+ * ⚠️ **sitemap.xml 不在抹除名单里**（这是个容易想当然的地方）：
+ *   它的 `<lastmod>` 取的是该页依赖闭包里**最晚的 git 提交时间**
+ *   （lastCommitTime filter）⇒ **同一份源码构建两次，sitemap 逐字节相同**
+ *   ⇒ 它变了就意味着**内容真的变了**（或线上是旧版）
+ *   ⇒ 抹掉它等于把这条判据的牙齿拔掉（它会变成一条永远绿的判）。
+ */
+const BUILD_STAMP_FIELDS = {
+  "robots.txt": [/^# generated-at: .*$/gm],
+  "feed.xml": [/<lastBuildDate>[^<]*<\/lastBuildDate>/g],
+};
+
+/* 文本类产物：按**文本**比（先归一化）；其余按**字节**比。 */
+const TEXT_SUFFIXES = [
+  ".html",
+  ".xml",
+  ".txt",
+  ".json",
+  ".css",
+  ".js",
+  ".svg",
+  ".map",
+  ".webmanifest",
+];
+
+const ORIGIN_TOKEN = "ORIGIN";
+const STAMP_TOKEN = "STAMP";
+
+function isTextArtifact(rel) {
+  const low = rel.toLowerCase();
+  return TEXT_SUFFIXES.some((s) => low.endsWith(s));
+}
+
+/**
+ * 把 origin 抹成同一个占位符。
+ *
+ * 为什么连**基准里的** origin 也要抹：基准产物里的绝对地址写的是**本站 origin**
+ * （site.url），而线上那份写的是**这次部署的 origin** —— 在夹具自测里两者本来就
+ * 不同（夹具发在 127.0.0.1）⇒ 不抹就必然对不上，那不是缺陷，是口径差。
+ * ⚠️ 两边**都**抹掉全部已知 origin（含对方那个）：夹具的 localize 只改
+ *    html/xml/json/txt/md/rb，CSS/JS 里的 origin 不会被改 ⇒ 只抹自己那侧
+ *    会把「夹具没改到」误报成「线上内容漂了」。
+ */
+function normalizeOrigins(text, origins) {
+  let out = text;
+  for (const o of origins) {
+    if (o) out = out.split(o).join(ORIGIN_TOKEN);
+  }
+  return out;
+}
+
+function stripBuildStamps(text, rel) {
+  const pats = BUILD_STAMP_FIELDS[rel];
+  if (!pats) return text;
+  let out = text;
+  for (const p of pats) out = out.replace(p, STAMP_TOKEN);
+  return out;
+}
+
+/** 第一个不同的位置（长度不同也给出位置）。 */
+function firstDiffIndex(a, b) {
+  const n = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < n && a[i] === b[i]) i++;
+  return i;
+}
+
+/** 取一段一眼能看懂的上下文（换行与连续空白压平）。 */
+function excerpt(text, at) {
+  const flat = text.slice(Math.max(0, at - 40), at + 80).replace(/\s+/g, " ").trim();
+  return flat.length > 110 ? flat.slice(0, 110) + "…" : flat;
+}
+
+/**
+ * 基准产物里的「本站 origin」—— **从产物本身取，不从配置取**。
+ *
+ * 为什么不能只靠 site.url（src/_data/site.js）：
+ *   夹具自测的「判据级负对照」会把门禁源码**复制**一份到临时目录再 require；
+ *   那份副本的 __dirname 不在仓内 ⇒ 它按 __dirname 推出来的仓根读不到
+ *   src/_data/site.js ⇒ site.url 取空 ⇒ **本站 origin 抹不掉** ⇒
+ *   基准里的绝对地址与线上那份（夹具 origin）比不上 ⇒ 凭空冒出一片假红。
+ *   ⇒ 改成从**基准产物自己的 canonical** 取 origin：基准是同一份产物，
+ *   无论门禁跑在哪儿都取得到 ⇒ 假红消失。
+ */
+function siteOriginOf(localItems) {
+  const home = localItems.find((f) => f.rel === "index.html");
+  const src = (home && (home.canonical || home.ogUrl)) || "";
+  return originOf(src) || "";
+}
+
+/**
+ * 比一个产物文件：线上那份与基准那份是不是同一份内容。
+ *
+ * @param {object} f 本地产物条目（collectLocal 产出，带 body / rel / route）
+ * @param {object} liveItem 线上那一份（grab 产出，带 buf / status）
+ * @param {object} opts { origins: string[] }
+ * @returns {null | {at:number, local:string, live:string, binary:boolean}}
+ *          null = 同一份；线上没取到时返回 null（那一格由 L1 负责报）
+ */
+function contentMismatch(f, liveItem, opts) {
+  /* ⚠️ **线上这一份不是 200 ⇒ 本条不判**：那是 L1 的活（"线上路由 X 返回 404"）。
+     少了这一句 ⇒ 同一个事实（线上少了这个文件）会出**两条**红因（L1 说缺路由、
+     L8 说内容不一致）⇒ 「一条事实一条红因」被破掉。 */
+  if (!liveItem || !liveItem.buf || liveItem.status !== 200) return null;
+  const lb = f.body;
+  const rb = liveItem.buf;
+  if (lb.length === rb.length && lb.equals(rb)) return null;
+  if (isTextArtifact(f.rel)) {
+    const a = stripBuildStamps(normalizeOrigins(lb.toString("utf8"), opts.origins), f.rel);
+    const b = stripBuildStamps(normalizeOrigins(rb.toString("utf8"), opts.origins), f.rel);
+    if (a === b) return null;
+    const at = firstDiffIndex(a, b);
+    return { at, local: excerpt(a, at), live: excerpt(b, at), binary: false };
+  }
+  const at = firstDiffIndex(lb, rb);
+  return {
+    at,
+    local: `（二进制，基准 ${lb.length} 字节）`,
+    live: `（二进制，线上 ${rb.length} 字节）`,
+    binary: true,
+  };
+}
+
+/**
+ * 把基准产物与线上产物逐个比一遍，返回**对不上**的那些。
+ * @param {object[]} localItems collectLocal 产出
+ * @param {Map} liveMap grabAll 产出（键是 rel）
+ * @param {object} opts { origins: string[] }
+ */
+function findContentMismatches(localItems, liveMap, opts) {
+  const out = [];
+  for (const f of localItems) {
+    const m = contentMismatch(f, liveMap.get(f.rel), opts);
+    if (m) out.push({ f, m });
+  }
+  return out;
+}
+
+/* ---------- 八条判据 ---------- */
 /**
  * 跑一遍全部判据。
  * @param {string} base 线上地址（本地夹具自测时指向 127.0.0.1）
@@ -652,6 +800,77 @@ async function runChecks(base, expectedDir) {
     }
   }
 
+  /* ---------- L8：线上产物的**内容** == 基准产物的内容（逐字节） ----------
+   *
+   * 为什么前七条不够（这是 2026-11-15 场次**实测**出来的，不是推演）：
+   *   L1–L7 守的全是**形状** —— 路由在不在、canonical/og 指向哪、sitemap 的路径集、
+   *   JSON-LD 能不能解析、响应头对不对。
+   *   而"线上发出去的**正文**是不是当前这份产物的正文"**一条都没守**。
+   *   实测（2026-11-15）：线上部署停在 2026-11-05，而 src/ 在 11-09 / 11-11 / 11-12
+   *   有三次提交（正文里的 DOI 变成可点链接、首页降水图原样嵌进讲同一份数据的那篇、
+   *   站内笔记与正式论文互链）⇒ **线上正文落后源码三轮提交**，
+   *   而 L1–L7 **一条都不红**（路由没变、路径没变、口径没变、头没问题）。
+   *   ⇒ 缺的不是"发现能力"（那是有的），缺的是**自动告警**。
+   *
+   * 比法：**逐字节**，只抹掉两类**每次构建必变**的东西（见 BUILD_STAMP_FIELDS）
+   *   ＋ origin（基准与线上写的 origin 本来就可能不同，见 normalizeOrigins）。
+   *   其余一字不差：正文、样式、脚本、图片、XML、BibTeX 全部比。
+   *
+   * ⚠️ **诚实边界**：
+   *   ① 「线上比基准多出来的文件」**不判**（本仓每次部署都是整份 `_site` 重新发布，
+   *      不会留下旧文件；真要判得靠线上目录枚举，那要另外一套协议）。
+   *   ② **基准产物本身是不是当前源码构建出来的**，不归本条判 —— 归 build 链的
+   *      门禁 18（sitemap lastmod 必须是真实提交时间；源码改了而产物没重建 ⇒ 判红）。
+   *      CI 的 verify-live job 用的是**刚部署上去的那份产物**做基准 ⇒ 天然是新的。
+   *   ③ 线上没取到的文件不在本条判（那一格是 L1 的活），本条只判**取到了但内容不同**。 */
+  if (!local.length) {
+    problems.push(
+      "L8 基准产物目录里一个文件都没有 —— 这一档**不成立**（没有可比的东西），" +
+        "不是「线上没问题」。"
+    );
+  } else {
+    const origins = [
+      ...new Set(
+        [siteOriginOf(local), originOf(SITE_URL) || "", baseOrigin].filter(Boolean)
+      ),
+    ];
+    /* ↓ 这一行是**判据级负对照**的锚点：把它换成 `let contentMismatches = [];`
+       就等于把整条 L8 卸掉 ⇒ 同一个注入必须转绿 ⇒ 证明那条红确实是 L8 判出来的。 */
+    let contentMismatches = findContentMismatches(local, live, { origins });
+    /* CDN 边缘可能还在发旧副本 ⇒ 重取一次再定论（与 L1 同一思路，
+       免得"部署刚生效"的一次偶发不一致变成一条假红）。 */
+    if (contentMismatches.length) {
+      for (let round = 0; round < RETRY_ROUNDS && contentMismatches.length; round++) {
+        if (retryDelayMs > 0) await sleep(retryDelayMs);
+        const retry = await grabAll(base, contentMismatches.map((x) => x.f));
+        contentMismatches = contentMismatches.filter((x) => {
+          const r = retry.get(x.f.rel);
+          return !r || !r.buf || !!contentMismatch(x.f, r, { origins });
+        });
+      }
+    }
+    const shown = contentMismatches.slice(0, 10);
+    for (const x of shown) {
+      problems.push(
+        `L8 线上 ${x.f.route} 的内容与本地产物不一致（${x.m.binary ? "字节" : "字符"} ${x.m.at} 处起不同）—— ` +
+          `线上「${x.m.live}」/ 本地「${x.m.local}」—— ` +
+          `线上跑的不是这份产物（发出去的是旧版，或这次部署没生效）。`
+      );
+    }
+    if (contentMismatches.length > shown.length) {
+      problems.push(
+        `L8 还有 ${contentMismatches.length - shown.length} 个产物文件内容不一致（略）。`
+      );
+    }
+    if (!contentMismatches.length) {
+      /* ⚠️ **必须留一条正向确认**："没报错"与"判据压根没跑"长得一模一样。 */
+      notes.push(
+        `L8 比对了 ${local.length} 个产物文件（文本类先抹掉 origin 与构建时刻字段再比），` +
+          `线上内容与基准产物逐字节一致。`
+      );
+    }
+  }
+
   return { problems, notes, counts: { routes: local.length, html: htmlLocal.length } };
 }
 
@@ -683,7 +902,8 @@ if (require.main === module) {
       `线上核查门禁通过：${base} 上 ${counts.routes} 个产物路由全部 200；` +
         `canonical / og:url 的路径与本地一致且指向本次部署的 origin；` +
         `og:image 与 JSON-LD 里的站内口径也与本地一致；` +
-        `sitemap 与本地同一份且每条可达；JSON-LD 全部可解析；feed 条目链接可达。`
+        `sitemap 与本地同一份且每条可达；JSON-LD 全部可解析；feed 条目链接可达；` +
+        `线上产物内容与本地产物逐字节一致。`
     );
     notes.forEach((n) => console.log(`  · ${n}`));
   });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 线上核查门禁的**注入矩阵** —— 证明那六条判据**结构上还能触发**。
+ * 线上核查门禁的**注入矩阵** —— 证明那八条判据**结构上还能触发**。
  *
  * 为什么单独一个文件：
  *   scripts/check-live-site.cjs 本身是**联网**门禁，已在
@@ -252,7 +252,11 @@ async function main() {
   }, "m1");
   cases.push([
     "M1 线上缺 /papers/（部署没发全）",
-    m1.problems.some((p) => p.startsWith("L1") && p.includes("/papers/")),
+    /* ⚠️ 这里**不能**断言「剩下的红只有 L1」：这份注入同时让 sitemap 里的
+       /papers/ 变成不可达 ⇒ L3 也报一条（那是**另一个事实**：sitemap 指向的东西
+       拿不到）。归属纯净要按**判据**判（每条红各自归属清晰），不是按「只红一条」。 */
+    m1.problems.some((p) => p.startsWith("L1") && p.includes("/papers/")) &&
+      m1.problems.every((p) => p.startsWith("L1") || p.startsWith("L3")),
     m1.problems.join(" | ") || "（无红因）",
   ]);
 
@@ -344,7 +348,12 @@ async function main() {
   cases.push([
     "M7 线上 og:image 指向旧前缀（发出去的口径漂了）",
     m7.problems.some((p) => p.startsWith("L2") && p.includes("og:image")) &&
-      m7.problems.every((p) => !p.includes("canonical") && !p.includes("og:url") && !p.includes("JSON-LD")),
+      /* ⚠️ 归属判断必须**按判据**做（`startsWith("L2")`）而不是按字样做：
+         L8（内容逐字节比）的红因里会**摘一段上下文**出来，那段上下文里
+         完全可能出现 "canonical" / "og:url" 这些字样 ⇒ 按字样判会误伤。 */
+      m7.problems.every(
+        (p) => !(p.startsWith("L2") && (p.includes("canonical") || p.includes("og:url") || p.includes("JSON-LD")))
+      ),
     m7.problems.join(" | ") || "（无红因）",
   ]);
 
@@ -358,8 +367,13 @@ async function main() {
   );
   const m7b = await serve(m7Inject, "m7b", noOg.runChecks);
   cases.push([
-    "M7b 卸掉 og:image 判据后同一夹具转绿（证明那条红是它判出来的）",
-    m7b.problems.length === 0,
+    /* ⚠️ 这里**不能**断言"零红因"了：M7 的注入改的是页面里的字节 ⇒
+       L8（内容逐字节比）**理应**也红 —— 那是另一条判据在正确地报同一件事。
+       负对照要证明的是「**那条**红消失了」，不是「整个门禁不红了」。
+       ⇒ 断言：og:image 那条 L2 红没了，且剩下的红**只有** L8（内容）这一类。 */
+    "M7b 卸掉 og:image 判据后 M7 那条 og:image 的红消失（证明那条红是它判出来的）",
+    !m7b.problems.some((p) => p.startsWith("L2") && p.includes("og:image")) &&
+      m7b.problems.every((p) => p.startsWith("L8")),
     m7b.problems.join(" | ") || "全绿",
   ]);
 
@@ -375,7 +389,9 @@ async function main() {
   cases.push([
     "M8 线上 JSON-LD 的站内口径漂了（发出去的口径漂了）",
     m8.problems.some((p) => p.startsWith("L2") && p.includes("JSON-LD")) &&
-      m8.problems.every((p) => !p.includes("og:image") && !p.includes("canonical") && !p.includes("og:url")),
+      m8.problems.every(
+        (p) => !(p.startsWith("L2") && (p.includes("og:image") || p.includes("canonical") || p.includes("og:url")))
+      ),
     m8.problems.join(" | ") || "（无红因）",
   ]);
 
@@ -388,8 +404,9 @@ async function main() {
   );
   const m8b = await serve(m8Inject, "m8b", noJsonLd.runChecks);
   cases.push([
-    "M8b 卸掉 JSON-LD 站内口径判据后同一夹具转绿（证明那条红是它判出来的）",
-    m8b.problems.length === 0,
+    "M8b 卸掉 JSON-LD 站内口径判据后 M8 那条 JSON-LD 的红消失（证明那条红是它判出来的）",
+    !m8b.problems.some((p) => p.startsWith("L2") && p.includes("JSON-LD")) &&
+      m8b.problems.every((p) => p.startsWith("L8")),
     m8b.problems.join(" | ") || "全绿",
   ]);
 
@@ -430,6 +447,149 @@ async function main() {
     "M11 卸掉 L7 判据后 M9 / M10 两份夹具都转绿（证明那条红是 L7 判出来的）",
     m11a.problems.length === 0 && m11b.problems.length === 0,
     `无 HSTS：${m11a.problems.join(" | ") || "全绿"}；短 max-age：${m11b.problems.join(" | ") || "全绿"}`,
+  ]);
+
+  /* ---------- M12 – M19：线上产物的**内容**（L8） ----------
+     前十一档守的全是**形状**（路由、口径、sitemap 路径集、JSON-LD 能否解析、响应头）。
+     这一族守的是**内容**：线上发出去的字节，是不是基准产物的那份字节。
+     实测依据（2026-11-15 场次）：线上部署停在 11-05，而 src/ 在 11-09 / 11-11 / 11-12
+     有三次内容提交 ⇒ **线上正文落后三轮**，而 L1–L7 一条都不红。 */
+
+  /* M12：线上正文与基准不同 ⇒ L8 判红，且红因点名那个文件。 */
+  const m12Inject = (d) => {
+    const f = path.join(d, "index.html");
+    const before = fs.readFileSync(f, "utf8");
+    const after = before.replace("Technical notes", "Technical notes (L8 注入)");
+    if (after === before) throw new Error("正文注入没落地");
+    fs.writeFileSync(f, after);
+    console.log("      · 注入：index.html 正文里一处文字被改掉");
+  };
+  const m12 = await serve(m12Inject, "m12");
+  cases.push([
+    "M12 线上正文与基准不同 ⇒ L8 判红（红因点名那个文件）",
+    m12.problems.some((p) => p.startsWith("L8") && p.includes("/")) &&
+      m12.problems.every((p) => p.startsWith("L8")),
+    m12.problems.join(" | ") || "（无红因）",
+  ]);
+
+  /* M13：线上**样式**与基准不同 ⇒ L8 判红（证明这条不是只查 HTML）。 */
+  const m13 = await serve((d) => {
+    const f = path.join(d, "assets", "css", "components.css");
+    const before = fs.statSync(f).size;
+    fs.appendFileSync(f, "\n/* L8 注入：样式内容不同 */\n");
+    if (fs.statSync(f).size === before) throw new Error("CSS 注入没落地");
+    console.log("      · 注入：components.css 末尾多一段注释");
+  }, "m13");
+  cases.push([
+    "M13 线上 CSS 与基准不同 ⇒ L8 判红（不只查 HTML）",
+    m13.problems.some((p) => p.startsWith("L8") && p.includes("components.css")) &&
+      m13.problems.every((p) => p.startsWith("L8")),
+    m13.problems.join(" | ") || "（无红因）",
+  ]);
+
+  /* M14：线上**二进制资源**与基准不同 ⇒ L8 判红（图片也要比）。 */
+  const m14 = await serve((d) => {
+    const f = path.join(d, "assets", "img", "og", "og-1200x630.jpg");
+    const before = fs.statSync(f).size;
+    fs.appendFileSync(f, Buffer.from([0x00, 0x01, 0x02, 0x03]));
+    if (fs.statSync(f).size === before) throw new Error("图片注入没落地");
+    console.log("      · 注入：og-1200x630.jpg 末尾多四个字节");
+  }, "m14");
+  cases.push([
+    "M14 线上图片与基准不同 ⇒ L8 判红（二进制资源也比）",
+    m14.problems.some((p) => p.startsWith("L8") && p.includes("og-1200x630")) &&
+      m14.problems.every((p) => p.startsWith("L8")),
+    m14.problems.join(" | ") || "（无红因）",
+  ]);
+
+  /* M15：只有 robots.txt 的**构建时刻**不同 ⇒ **不得判红**（那是每次构建都变的字段）。
+     这一档是**防假红**的那一半：归一化过头会把真的漂移也抹掉，抹得不够则天天假红。 */
+  const m15 = await serve((d) => {
+    const f = path.join(d, "robots.txt");
+    const before = fs.readFileSync(f, "utf8");
+    const after = before.replace(
+      /^# generated-at: .*$/m,
+      "# generated-at: 1999-01-01T00:00:00.000Z"
+    );
+    if (after === before) throw new Error("robots 注入没落地");
+    fs.writeFileSync(f, after);
+    console.log("      · 注入：robots.txt 的构建时刻换成 1999 年");
+  }, "m15");
+  cases.push([
+    "M15 只有 robots.txt 的构建时刻不同 ⇒ 不判红（构建时刻字段已归一化）",
+    m15.problems.length === 0,
+    m15.problems.join(" | ") || "全绿",
+  ]);
+
+  /* M16：只有 feed.xml 的 lastBuildDate 不同 ⇒ **不得判红**（同一个 buildStamp 的另一个出口）。 */
+  const m16 = await serve((d) => {
+    const f = path.join(d, "feed.xml");
+    const before = fs.readFileSync(f, "utf8");
+    const after = before.replace(
+      /<lastBuildDate>[^<]*<\/lastBuildDate>/,
+      "<lastBuildDate>Mon, 01 Jan 1990 00:00:00 GMT</lastBuildDate>"
+    );
+    if (after === before) throw new Error("feed 注入没落地");
+    fs.writeFileSync(f, after);
+    console.log("      · 注入：feed.xml 的 lastBuildDate 换成 1990 年");
+  }, "m16");
+  cases.push([
+    "M16 只有 feed.xml 的 lastBuildDate 不同 ⇒ 不判红（构建时刻字段已归一化）",
+    m16.problems.length === 0,
+    m16.problems.join(" | ") || "全绿",
+  ]);
+
+  /* M17：只有 sitemap.xml 的 lastmod 不同 ⇒ **必须判红**。
+     sitemap 的 lastmod 取的是**真实 git 提交时间** ⇒ 同一份源码构建两次逐字节相同
+     ⇒ 它变了就是内容真的变了（或线上是旧版）⇒ 归一化名单里**没有**它，是故意的。 */
+  const m17 = await serve((d) => {
+    const f = path.join(d, "sitemap.xml");
+    const before = fs.readFileSync(f, "utf8");
+    const after = before.replace(
+      /<lastmod>[^<]*<\/lastmod>/,
+      "<lastmod>1990-01-01T00:00:00.000Z</lastmod>"
+    );
+    if (after === before) throw new Error("sitemap 注入没落地");
+    fs.writeFileSync(f, after);
+    console.log("      · 注入：sitemap.xml 的一条 lastmod 换成 1990 年");
+  }, "m17");
+  cases.push([
+    "M17 只有 sitemap.xml 的 lastmod 不同 ⇒ 判红（sitemap 是确定性的，变了就是内容漂了）",
+    m17.problems.some((p) => p.startsWith("L8") && p.includes("sitemap.xml")) &&
+      m17.problems.every((p) => p.startsWith("L8")),
+    m17.problems.join(" | ") || "（无红因）",
+  ]);
+
+  /* M18：基准产物为空 ⇒ L8「这一档不成立」 ⇒ 判红（防假绿：
+     「没有可比的东西」绝不能被读成「线上没问题」）。 */
+  const emptyDir = path.join(tmp, "empty-baseline");
+  fs.mkdirSync(emptyDir, { recursive: true });
+  const m18dir = path.join(tmp, "m18");
+  copyTree(snap, m18dir);
+  const m18server = await startStaticServer(m18dir);
+  const m18origin = `http://127.0.0.1:${m18server.address().port}`;
+  const m18 = await runChecks(m18origin, emptyDir);
+  await new Promise((res) => m18server.close(res));
+  cases.push([
+    "M18 基准产物为空 ⇒ L8 判红「这一档不成立」（不是「线上没问题」）",
+    m18.problems.length === 1 &&
+      m18.problems[0].startsWith("L8") &&
+      m18.problems[0].includes("不成立"),
+    m18.problems.join(" | ") || "（无红因）",
+  ]);
+
+  /* M19：判据级负对照 —— 卸掉 L8 的比较 ⇒ M12 的同一夹具必须转绿。 */
+  const noL8 = gateCopyDisabled(
+    tmp,
+    "gate-no-l8.cjs",
+    "    let contentMismatches = findContentMismatches(local, live, { origins });",
+    "    let contentMismatches = [];"
+  );
+  const m19 = await serve(m12Inject, "m19", noL8.runChecks);
+  cases.push([
+    "M19 卸掉 L8 判据后 M12 的同一夹具转绿（证明那条红是 L8 判出来的）",
+    m19.problems.length === 0,
+    m19.problems.join(" | ") || "全绿",
   ]);
 
   console.log("线上核查门禁 · 本地注入矩阵：\n");

@@ -290,7 +290,8 @@ const SLOTS = {
   ],
   "test-live-site.cjs": [
     "M0", "M1", "M2", "M3", "M4", "M5", "M6",
-    "M7", "M7b", "M8", "M8b", "M9", "M10", "M11"
+    "M7", "M7b", "M8", "M8b", "M9", "M10", "M11",
+    "M12", "M13", "M14", "M15", "M16", "M17", "M18", "M19"
   ],
   "test-markdown-tables.cjs": [
     "TBLR0", "TBLR1", "TBLR2", "TBLR3", "TBLR4", "TBLR5", "TBLR6",
