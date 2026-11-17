@@ -230,14 +230,19 @@ async function main() {
    * 服务器逐请求读盘，所以起服务之后再改文件也照样生效。
    * checker 缺省用真门禁；判据级负对照会传入一份「卸掉某条判据」的门禁副本。
    */
-  const serve = async (mutateFn, label, checker, serverOpts) => {
+  const serve = async (mutateFn, label, checker, serverOpts, opts) => {
     const dir = path.join(tmp, label);
     copyTree(snap, dir);
     const server = await startStaticServer(dir, serverOpts);
     const origin = `http://127.0.0.1:${server.address().port}`;
     localize(dir, origin, prodOrigin);
     mutateFn(dir, origin);
-    const r = await (checker || runChecks)(origin, snap);
+    /* ⚠️ **默认把 L9 关掉**（`deploy: null`）：L9 是**联网判据**（查 GitHub 的
+       deployments 接口），而这两 dozen 档夹具的落点是**站点的字节** ⇒ 让 L9 在
+       每档里都发一次请求既慢又会干扰既有档位的断言（既有档位断言的是
+       「零红因」/「剩下的红只有某一类」）。
+       ⇒ L9 自己有单独四档（M20–M24），那里才显式注入部署记录。 */
+    const r = await (checker || runChecks)(origin, snap, opts || { deploy: null });
     await new Promise((res) => server.close(res));
     return r;
   };
@@ -568,7 +573,10 @@ async function main() {
   copyTree(snap, m18dir);
   const m18server = await startStaticServer(m18dir);
   const m18origin = `http://127.0.0.1:${m18server.address().port}`;
-  const m18 = await runChecks(m18origin, emptyDir);
+  /* ⚠️ 这一档**必须**把 L9 关掉（`deploy: null`）：L9 是联网判据，
+     不关的话它会去问 GitHub 的 deployments 接口，
+     而本地 HEAD 与线上那次部署本来就不一致 ⇒ 多出一条与本档无关的红。 */
+  const m18 = await runChecks(m18origin, emptyDir, { deploy: null });
   await new Promise((res) => m18server.close(res));
   cases.push([
     "M18 基准产物为空 ⇒ L8 判红「这一档不成立」（不是「线上没问题」）",
@@ -590,6 +598,109 @@ async function main() {
     "M19 卸掉 L8 判据后 M12 的同一夹具转绿（证明那条红是 L8 判出来的）",
     m19.problems.length === 0,
     m19.problems.join(" | ") || "全绿",
+  ]);
+
+  /* ---------- M20 – M24：线上这次部署对应的是哪个提交（L9） ----------
+     前十九档守的是**站点的字节**（路由、口径、sitemap、JSON-LD、响应头、内容）。
+     这一族守的是**版本**：线上跑的那一份，是哪个提交；本地比它**落后了几轮**。
+     ⚠️ L9 是**联网判据**（要问 GitHub 的 deployments 接口）⇒ 这几档**不联网**：
+        部署记录由 `opts.deploy` 注入，git 侧走**真仓**（本地 HEAD 与它的祖先）。 */
+
+  /* 让门禁一定找得到本仓（否则它从 cwd 往上找 .git，行为取决于跑它时人在哪）。 */
+  const GIT_DIR = process.env.LIVE_GIT_DIR || ROOT;
+  const gitOut = (args) => {
+    try {
+      return require("child_process")
+        .execFileSync("git", ["-C", GIT_DIR, ...args], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        })
+        .trim();
+    } catch {
+      return null;
+    }
+  };
+  const HEAD_SHA = gitOut(["rev-parse", "HEAD"]);
+  const ANCESTOR_SHA = gitOut(["rev-parse", "HEAD~3"]);
+  if (!HEAD_SHA || !ANCESTOR_SHA) {
+    console.error(
+      "注入矩阵失败：读不到本仓的 HEAD/HEAD~3（L9 的夹具需要真仓的提交历史）。"
+    );
+    process.exit(1);
+  }
+  /* 祖先与 HEAD 之间到底有几个提交、src/ 变了几个文件 —— 由 git 说了算，
+     断言时用**算出来的数**，不写死（写死就会随仓库长大而失效）。 */
+  const BEHIND = Number(gitOut(["rev-list", "--count", `${ANCESTOR_SHA}..${HEAD_SHA}`]));
+  const SRC_CHANGED = (
+    gitOut(["diff", "--name-only", `${ANCESTOR_SHA}..${HEAD_SHA}`, "--", "src/"]) || ""
+  )
+    .split("\n")
+    .filter(Boolean).length;
+  const deployOf = (sha) => async () => ({
+    ok: true,
+    sha,
+    createdAt: "2026-11-05T15:49:05Z",
+    statusesUrl: "",
+  });
+
+  /* M20：线上部署的就是本地 HEAD ⇒ 不红，且必须留**正向确认**。 */
+  const m20 = await serve(() => {}, "m20", null, null, { deploy: deployOf(HEAD_SHA) });
+  cases.push([
+    "M20 线上部署的提交 == 本地 HEAD ⇒ 不红（并留正向确认）",
+    m20.problems.length === 0 && m20.notes.some((n) => n.startsWith("L9") && n.includes("同步")),
+    m20.problems.join(" | ") || "（无红因）",
+  ]);
+
+  /* M21：线上部署的是 HEAD 的祖先 ⇒ 判红，且红因要写清「落后几轮」。 */
+  const m21 = await serve(() => {}, "m21", null, null, { deploy: deployOf(ANCESTOR_SHA) });
+  cases.push([
+    "M21 线上部署的提交落后本地 HEAD ⇒ L9 判红（红因写明落后几轮、src/ 变了几个文件）",
+    m21.problems.some(
+      (p) =>
+        p.startsWith("L9") &&
+        p.includes(`落后 ${BEHIND} 个提交`) &&
+        p.includes(`src/ 变了 **${SRC_CHANGED}** 个文件`)
+    ) &&
+      m21.problems.every((p) => p.startsWith("L9")),
+    m21.problems.join(" | ") || "（无红因）",
+  ]);
+
+  /* M22：接口取不到 ⇒ 判「这一档不成立」，**不判红**（尺子没量到 ≠ 线上有问题）。 */
+  const m22 = await serve(() => {}, "m22", null, null, {
+    deploy: async () => ({ ok: false, reason: "测试：接口取不到" }),
+  });
+  cases.push([
+    "M22 部署接口取不到 ⇒ L9 判「这一档不成立」（不判红，也不装作没问题）",
+    m22.problems.length === 0 &&
+      m22.notes.some((n) => n.startsWith("L9") && n.includes("不成立")),
+    m22.problems.join(" | ") || "（无红因）",
+  ]);
+
+  /* M23：部署的提交不在本仓历史里（站点改由别的仓发布）⇒ 同样「不成立」。 */
+  const m23 = await serve(() => {}, "m23", null, null, {
+    deploy: deployOf("0".repeat(40)),
+  });
+  cases.push([
+    "M23 部署的提交不在本仓历史里 ⇒ L9 判「这一档不成立」（不判红）",
+    m23.problems.length === 0 &&
+      m23.notes.some((n) => n.startsWith("L9") && n.includes("不成立")),
+    m23.problems.join(" | ") || "（无红因）",
+  ]);
+
+  /* M24：判据级负对照 —— 卸掉 L9 ⇒ M21 的同一夹具必须转绿。 */
+  const noL9 = gateCopyDisabled(
+    tmp,
+    "gate-no-l9.cjs",
+    "  const l9 = await evaluateDeployLag(opts);",
+    "  const l9 = { problems: [], notes: [], verdict: { state: \"unknown\" } };"
+  );
+  const m24 = await serve(() => {}, "m24", noL9.runChecks, null, {
+    deploy: deployOf(ANCESTOR_SHA),
+  });
+  cases.push([
+    "M24 卸掉 L9 判据后 M21 的同一夹具转绿（证明那条红是 L9 判出来的）",
+    m24.problems.length === 0,
+    m24.problems.join(" | ") || "全绿",
   ]);
 
   console.log("线上核查门禁 · 本地注入矩阵：\n");

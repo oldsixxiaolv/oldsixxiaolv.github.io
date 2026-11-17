@@ -16,7 +16,7 @@
  *     · 本地跑（npm run check:live）→ 巡检时一条命令出结论；
  *     · 部署后跑（CI 的 verify-live job）→ 部署完立刻知道线上对不对。
  *
- * 八条判据：
+ * 九条判据：
  *   L1 线上每个产物路由都返回 200（路由集**由本地 _site 推导**，不是手写清单）
  *   L2 线上 HTML 的 canonical / og:url 与本地**同路径**、且**指向本次部署的 origin**；
  *      另外逐条核对 **og:image** 与 **JSON-LD 里的站内口径**
@@ -31,6 +31,9 @@
  *   L8 线上产物的**内容**与基准产物**逐字节一致**（只抹掉 origin 与构建时刻字段）
  *      —— 前七条守的是**形状**（路由在不在、口径指向哪、路径集、能否解析、头对不对），
  *      而"线上发出去的**正文**是不是当前这份产物的正文"**没人守**（2026-11-15 场次）
+ *   L9 线上**这次部署对应的是哪个提交**，与本地 HEAD 差几轮
+ *      —— L8 报的是「**哪几个文件**不一样」，人要的那句话是「**落后了几轮**」
+ *      （2026-11-15 一手核实：GitHub 的 deployments 接口直接给出部署对应的提交 sha）
  *
  * ⚠️ **为什么 L2/L3/L4/L6 比的是"路径"而不是整串 URL**：
  *   整串比较把两种**不同的故障**混成一条红因：
@@ -68,6 +71,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
 const SITE = process.env.SITE_DIR
@@ -500,13 +504,256 @@ function findContentMismatches(localItems, liveMap, opts) {
   return out;
 }
 
-/* ---------- 八条判据 ---------- */
+/* ---------- L9：线上这次部署对应的是哪个提交 ---------- */
+/**
+ * 「线上落后于源码」这件事，此前只能靠人看出来。
+ *
+ *   L8 能报「**哪几个文件**不一样」，但报不出「**落后了几轮**」——
+ *   而人要的那句话恰恰是后者（「线上还是 11-05 那一版，本地多了 N 轮」）。
+ *
+ * 2026-11-15 / 2026-11-17 **一手核实**（**公开仓，无需鉴权**）：
+ *   GET /repos/<owner>/<repo>/deployments?environment=github-pages&per_page=1
+ *   → 直接给出线上这次部署对应的**提交 sha**（实测 2026-11-17：sha=22add563…、
+ *     created_at=2026-11-05T15:49:05Z、该次部署的最新状态 = success）。
+ *   ⇒ 有了它，「落后 N 个提交」就从**看出来的**变成**算出来的**：
+ *     `git rev-list --count <部署 sha>..HEAD` ⇒ 落后几轮；
+ *     `git diff --name-only <部署 sha>..HEAD -- src/` ⇒ 内容改了哪些文件。
+ * ⚠️ **`pages/builds/latest` 不可用**：实测返回 **404**（2026-11-17 复测仍 404）
+ *   ⇒ 别照抄别处的写法。
+ *
+ * ⚠️ **为什么「取不到」判「这一档不成立」而不是判红**：
+ *   取不到 ＝ 网络不通 / 限流 / 仓库改名 / 站点改由别的仓发布
+ *   ⇒ 那是**这把尺子量不了**，不是**线上有问题**
+ *   ⇒ 判红会把「尺子没量到」说成「量到有问题」⇒ 假红
+ *   ⇒ 与本仓既有的「前提不在场就不报」口径一致。
+ * ⚠️ **但「取不到」也不是「没问题」**：本条会留一条**明确的 note**
+ *   （写明「这一档不成立」），不让它长得像「查过了，没问题」。
+ */
+const DEPLOY_API_BASE = (process.env.LIVE_DEPLOY_API_BASE || "https://api.github.com").replace(
+  /\/+$/,
+  ""
+);
+const DEPLOY_ENVIRONMENT = process.env.LIVE_DEPLOY_ENVIRONMENT || "github-pages";
+
+/** 本地 git 仓根（env 优先；否则从当前目录往上找 .git）。找不到 ⇒ null。 */
+function findGitDir() {
+  const env = process.env.LIVE_GIT_DIR;
+  if (env) return fs.existsSync(path.join(env, ".git")) ? env : null;
+  let dir = process.cwd();
+  for (let i = 0; i < 12; i++) {
+    if (fs.existsSync(path.join(dir, ".git"))) return dir;
+    const up = path.dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return null;
+}
+
+/** 跑一条 git 命令，取标准输出；失败 ⇒ null（不抛）。 */
+function gitOut(dir, args) {
+  try {
+    return execFileSync("git", ["-C", dir, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+/** 只关心「成功没有」的 git 调用（cat-file -e / merge-base --is-ancestor）。 */
+function gitOk(dir, args) {
+  try {
+    execFileSync("git", ["-C", dir, ...args], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 从 remote 地址里认 owner/repo（**只认 github.com**）。认不出 ⇒ null。 */
+function parseRepoSlug(url) {
+  const u = (url || "").trim();
+  const pats = [
+    /^git@github\.com:([^/]+)\/([^/]+?)(?:\.git)?$/,
+    /^ssh:\/\/git@github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/,
+    /^https?:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/,
+  ];
+  for (const p of pats) {
+    const m = p.exec(u);
+    if (m) return `${m[1]}/${m[2]}`;
+  }
+  return null;
+}
+
+async function fetchJson(url) {
+  const res = await fetch(url, {
+    headers: {
+      accept: "application/vnd.github+json",
+      "user-agent": "MeteoHub-live-check/1.0",
+    },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
+  try {
+    return { ok: true, json: await res.json() };
+  } catch (e) {
+    return { ok: false, reason: `返回不是合法 JSON（${e.message}）` };
+  }
+}
+
+/** 取「最近一次 github-pages 部署」的 sha。取不到 ⇒ {ok:false, reason}。 */
+async function fetchLatestDeployment(slug) {
+  const url =
+    `${DEPLOY_API_BASE}/repos/${slug}/deployments` +
+    `?environment=${encodeURIComponent(DEPLOY_ENVIRONMENT)}&per_page=1`;
+  let r;
+  try {
+    r = await fetchJson(url);
+  } catch (e) {
+    return { ok: false, reason: `连不上 deployments 接口（${e.message}）` };
+  }
+  if (!r.ok) return { ok: false, reason: `deployments 接口${r.reason}` };
+  if (!Array.isArray(r.json)) return { ok: false, reason: "deployments 接口的返回不是数组" };
+  if (!r.json.length) {
+    return { ok: false, reason: `仓库 ${slug} 上没有 ${DEPLOY_ENVIRONMENT} 环境的部署记录` };
+  }
+  const d = r.json[0] || {};
+  if (!d.sha) return { ok: false, reason: "部署记录里没有 sha 字段" };
+  return { ok: true, sha: d.sha, createdAt: d.created_at || "", statusesUrl: d.statuses_url || "" };
+}
+
+/**
+ * L9 的全部判断。返回 {problems, notes}。
+ *
+ * @param {object} [opts]
+ *   · `opts.deploy === null` ⇒ **整条不跑**（自测里用它把 L9 关掉，
+ *     免得联网判据在每档夹具里都发一次请求、也免得它干扰既有档位的断言）；
+ *   · `opts.deploy` 是函数 ⇒ 取它给的部署记录（自测注入用），
+ *     签名 `(slug) => {ok, sha, createdAt, statusesUrl}` 或 `{ok:false, reason}`。
+ */
+async function evaluateDeployLag(opts) {
+  const problems = [];
+  const notes = [];
+  const o = opts || {};
+  /* verdict：sync = 线上就是本地 HEAD；lag = 线上落后/分叉；unknown = 这一档不成立。 */
+  const verdict = { state: "unknown" };
+  if (o.deploy === null) return { problems, notes, verdict };
+
+  const gitDir = findGitDir();
+  if (!gitDir) {
+    notes.push(
+      "L9 这一档**不成立**（当前目录不在 git 仓里 ⇒ 读不到本地 HEAD，也算不出落后几轮）—— 这不是「线上没问题」。"
+    );
+    return { problems, notes, verdict };
+  }
+  const head = gitOut(gitDir, ["rev-parse", "HEAD"]);
+  if (!head) {
+    notes.push(
+      "L9 这一档**不成立**（git rev-parse HEAD 失败 ⇒ 本地没有可比的提交）—— 这不是「线上没问题」。"
+    );
+    return { problems, notes, verdict };
+  }
+  const slug = parseRepoSlug(gitOut(gitDir, ["remote", "get-url", "origin"]) || "");
+  if (!slug) {
+    notes.push(
+      "L9 这一档**不成立**（origin remote 不是 github.com 的仓库地址 ⇒ 判不出线上部署对应哪个提交）—— 这不是「线上没问题」。"
+    );
+    return { problems, notes, verdict };
+  }
+
+  const dep = o.deploy ? await o.deploy(slug) : await fetchLatestDeployment(slug);
+  if (!dep || !dep.ok) {
+    notes.push(
+      `L9 这一档**不成立**（${(dep && dep.reason) || "取不到线上部署记录"}）—— 这不是「线上没问题」，是这把尺子没量到。`
+    );
+    return { problems, notes, verdict };
+  }
+  const sha = dep.sha;
+
+  /* 最常见的那一格：线上部署的就是本地 HEAD ⇒ 同步 ⇒ 不红，但**必须留正向确认**
+     （「没报错」与「判据压根没跑」长得一模一样）。 */
+  if (sha === head) {
+    notes.push(`L9 线上这次部署对应本地 HEAD（${head.slice(0, 7)}）—— 线上与源码同步。`);
+    verdict.state = "sync";
+    return { problems, notes, verdict };
+  }
+
+  /* 最新一次部署可能**还没成功**（进行中 / 失败）⇒ 那不是「线上落后」，
+     是「这次部署还没成」⇒ 不据此判落后（避免把一次还没发完的部署说成旧版）。 */
+  if (dep.statusesUrl) {
+    let st;
+    try {
+      st = await fetchJson(dep.statusesUrl);
+    } catch (e) {
+      st = { ok: false, reason: e.message };
+    }
+    if (st.ok && Array.isArray(st.json) && st.json.length) {
+      const state = st.json[0].state || "";
+      if (state && state !== "success") {
+        notes.push(
+          `L9 这一档**不成立**（线上最近一次 ${DEPLOY_ENVIRONMENT} 部署的状态是「${state}」⇒ 还没部署完/没成功，不据此判「落后」）—— 这不是「线上没问题」。`
+        );
+        return { problems, notes, verdict };
+      }
+    }
+  }
+
+  /* 部署的那个 sha 不在本仓历史里 ⇒ 「这一档不成立」（站点可能已改由别的仓发布）。 */
+  if (!gitOk(gitDir, ["cat-file", "-e", `${sha}^{commit}`])) {
+    notes.push(
+      `L9 这一档**不成立**（线上部署的提交 ${sha.slice(0, 7)} 不在本仓历史里 ⇒ 站点可能已改由别的仓发布）—— 这不是「线上没问题」。`
+    );
+    return { problems, notes, verdict };
+  }
+
+  const when = dep.createdAt ? `（${dep.createdAt}）` : "";
+  const deployIsAncestor = gitOk(gitDir, ["merge-base", "--is-ancestor", sha, head]);
+  const localIsAncestor = gitOk(gitDir, ["merge-base", "--is-ancestor", head, sha]);
+
+  if (deployIsAncestor) {
+    const behind = gitOut(gitDir, ["rev-list", "--count", `${sha}..${head}`]) || "?";
+    const files = gitOut(gitDir, ["diff", "--name-only", `${sha}..${head}`, "--", "src/"]) || "";
+    const m = files ? files.split("\n").filter(Boolean).length : 0;
+    const cfgChanged = gitOk(gitDir, [
+      "diff",
+      "--quiet",
+      `${sha}..${head}`,
+      "--",
+      "eleventy.config.js",
+    ])
+      ? false
+      : true;
+    problems.push(
+      `L9 线上这次部署对应的是 ${sha.slice(0, 7)}${when}，本地 HEAD 是 ${head.slice(0, 7)} —— ` +
+        `**落后 ${behind} 个提交**；其中 src/ 变了 **${m}** 个文件` +
+        `${cfgChanged ? "（构建配置 eleventy.config.js 也在其中）" : ""}。` +
+        `线上跑的还是旧内容（L8 点名是**哪些文件**漂了，这条报的是**落后了几轮**）。`
+    );
+  } else if (localIsAncestor) {
+    const ahead = gitOut(gitDir, ["rev-list", "--count", `${head}..${sha}`]) || "?";
+    problems.push(
+      `L9 线上这次部署对应的是 ${sha.slice(0, 7)}${when}，本地 HEAD 是 ${head.slice(0, 7)} —— ` +
+        `线上比本地 HEAD **新 ${ahead} 个提交**（本地 HEAD 不是线上那一版的祖先）⇒ 本地 HEAD 落后于线上。`
+    );
+  } else {
+    problems.push(
+      `L9 线上这次部署对应的是 ${sha.slice(0, 7)}${when}，本地 HEAD 是 ${head.slice(0, 7)} —— ` +
+        `这两个提交**不是祖先关系**（线上跑的那一份不在本地 HEAD 的历史里）⇒ 两边已经分叉。`
+    );
+  }
+  verdict.state = "lag";
+  return { problems, notes, verdict };
+}
+
+/* ---------- 九条判据 ---------- */
 /**
  * 跑一遍全部判据。
  * @param {string} base 线上地址（本地夹具自测时指向 127.0.0.1）
  * @param {string} expectedDir 期望值来源目录（本地 _site）
+ * @param {object} [opts] 判据的可注入点（自测用；见 evaluateDeployLag 的说明）
  */
-async function runChecks(base, expectedDir) {
+async function runChecks(base, expectedDir, opts) {
   const problems = [];
   const notes = [];
   const local = collectLocal(expectedDir);
@@ -871,11 +1118,33 @@ async function runChecks(base, expectedDir) {
     }
   }
 
-  return { problems, notes, counts: { routes: local.length, html: htmlLocal.length } };
+  /* ---------- L9：线上这次部署对应的是哪个提交 ----------
+   *
+   * 为什么要有这一条（2026-11-15 一手核实 ⇒ 2026-11-17 落地）：
+   *   L8 报的是「**哪几个文件**不一样」，人要的那句话是「**落后了几轮**」。
+   *   而「落后几轮」是可以**算**出来的 —— GitHub 的 deployments 接口直接给出
+   *   线上这次部署对应的提交 sha（公开仓、无需鉴权）。
+   * ⚠️ **取不到就判「这一档不成立」**（不是判红）：网络不通 / 限流 / 站点改由
+   *   别的仓发布 ⇒ 那是尺子量不了，不是线上有问题 ⇒ 判红就是把「没量到」
+   *   说成「量到有问题」。
+   * ⚠️ **但也不许装作没问题**：本条会留一条写明「这一档不成立」的 note。 */
+  /* ↓ 这一行是**判据级负对照**的锚点：把它换成
+     `const l9 = { problems: [], notes: [] };` 就等于把整条 L9 卸掉
+     ⇒ 同一个注入必须转绿 ⇒ 证明那条红确实是 L9 判出来的。 */
+  const l9 = await evaluateDeployLag(opts);
+  for (const p of l9.problems) problems.push(p);
+  for (const n of l9.notes) notes.push(n);
+
+  return {
+    problems,
+    notes,
+    counts: { routes: local.length, html: htmlLocal.length },
+    deploy: l9.verdict,
+  };
 }
 
 /* ---------- 导出（供注入矩阵复用） ---------- */
-module.exports = { runChecks, collectLocal, originOf, pathOf };
+module.exports = { runChecks, collectLocal, originOf, pathOf, evaluateDeployLag };
 
 /* ---------- 入口 ---------- */
 if (require.main === module) {
@@ -890,7 +1159,7 @@ if (require.main === module) {
     console.error(`  ✗ 找不到产物目录 ${SITE}，请先运行 npm run build`);
     process.exit(1);
   }
-  runChecks(base, SITE).then(({ problems, notes, counts }) => {
+  runChecks(base, SITE).then(({ problems, notes, counts, deploy }) => {
     if (problems.length) {
       console.error("线上核查门禁未通过：\n");
       problems.forEach((p) => console.error(`  ✗ ${p}`));
@@ -903,7 +1172,10 @@ if (require.main === module) {
         `canonical / og:url 的路径与本地一致且指向本次部署的 origin；` +
         `og:image 与 JSON-LD 里的站内口径也与本地一致；` +
         `sitemap 与本地同一份且每条可达；JSON-LD 全部可解析；feed 条目链接可达；` +
-        `线上产物内容与本地产物逐字节一致。`
+        `线上产物内容与本地产物逐字节一致；` +
+        (deploy && deploy.state === "sync"
+          ? `线上这次部署对应的提交与本地 HEAD 一致。`
+          : `线上这次部署对应的提交**这一档不成立**（见下方 note）—— 它没给出「同步」的结论。`)
     );
     notes.forEach((n) => console.log(`  · ${n}`));
   });
