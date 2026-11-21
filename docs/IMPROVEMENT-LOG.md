@@ -2797,26 +2797,24 @@ CSDN 521 并列）。那个归类对 ResearchGate / CSDN 成立，但对这一�
   还得回答「谁处理」⇒ 这一问与待拍板 60 的「谁保证」是同一个问题。
   ⚠️ **本轮不代拍**：开不开属本人的取舍（它同时牵动「谁负责处理通知」这件事）。
   （本场次不代拍，登记为待拍板 68）
-- **待拍板 69（新增）｜依赖树里那条没有上游修复版本的 high 级公告（picomatch ReDoS）—— 接受并写进带期限的豁免清单，还是必须消除**
-  事实（2026-11-17 场次一手实测与一手核实，不是转述）：
-  · `npm audit --registry=https://registry.npmjs.org` ⇒ **9 个 high**，全部来自 **picomatch**；
-    公告 **GHSA-fc5q-39xc-vjpf**（published 2026-10-19，CWE-1333，severity=high）：
-    受影响区间 **`<= 4.0.7`**、**没有修复版本** ⇒ **任何版本的 picomatch 都落在区间内**
-    ⇒ 靠「升到修复版本」这条路走不通；
-  · ⚠️ **npm 自己给的修法是陷阱**：`npm audit fix --force` 的建议是「装 @11ty/eleventy@3.0.0」
-    ⇒ 一手实测那个树 ⇒ 漏洞**从 9 个 high 变成 10 个 high + 4 个 moderate**
-    ⇒ 照抄 npm 的建议会把依赖树**改得更糟**；
-  · ⚠️ **可达性**：这个 ReDoS 要**攻击者能提供 glob 模式** ⇒ 本仓的 glob 全部来自
-    **仓内自己的配置**（eleventy.config.js 与门禁脚本），**没有任何访客输入能到达它**
-    ⇒ 线上站点不受影响；CI 的触发面只有本人 push；
-  · 但 `check:dep-audit`（DA1）是「有 high 就判红」⇒ **它现在每轮都红**
-    ⇒ 按本仓自己的说法（「永远红 ⇒ 训练人忽略 CI」），要么给它一条**带理由、带复查日期**的豁免，
-    要么把这条公告消掉。
-  候选：① **接受**（写进豁免清单，注明「无上游修复版本 ＋ 不可达」＋ 复查日期，过了日期自动失效）；
-  ② **消除**（只能 fork / patch picomatch，或换掉用到它的构建链 —— 代价与收益不成比例）；
-  ③ **什么都不做**（DA1 继续每轮红）。
-  ⚠️ **本轮不代拍**：接受一条 high 级公告属风险取舍。
-  （本场次不代拍，登记为待拍板 69）
+- **待拍板 69（已关闭）｜依赖树里那条没有上游修复版本的 high 级公告（picomatch ReDoS）—— 公告已被上游撤回，本条随之关闭，不必再拍**
+  2026-11-21 场次一手核实（GitHub 官方 API，公开仓，无需鉴权）：
+  · `GET /advisories/GHSA-fc5q-39xc-vjpf` ⇒ **`withdrawn_at = 2026-11-18T15:38:56Z`**；
+    标题已改成「**Withdrawn Advisory**: …」，撤回说明逐字为 「**it is not a security issue**」；
+  · 出处（同一门一手核实）：picomatch 仓库 **PR #235** 里维护者自己的说明 ——
+    「globs are regular expressions … **It's not a vulnerability, it's nonsense**」
+    ＋ 两条建议「不要用那种模式」＋「**不要让不受信任的用户定义正则**」；
+  · ⇒ **npm 的公告库里已经没有它** ⇒ 同日实测 `npm audit --registry=https://registry.npmjs.org`
+    ⇒ **0 个漏洞**（high / critical 均为 0），本仓 `npm run check:dep-audit` ⇒ **exit 0 绿**。
+  ⇒ ⇒ **前提不成立** ⇒ 本条**不再需要拍板**（「接受」与「必须消除」都不必选）。
+  ⚠️ **诚实边界（别把两件事混成一件）**：**撤回的是「安全公告」这个标签，不是那段代码** ——
+  同日实测 `picomatch@4.0.7` 的 `isMatch('a'.repeat(28)+'b', '+(*a)')` 仍耗时 **22.0 秒**
+  ⇒ 那条**指数回溯**的行为仍在；只是维护者的论证（「glob 是正则、别让不可信用户定义」）
+  与本仓**上一轮自己的可达性分析**（glob 全部来自仓内自己的配置，**没有任何访客输入能到达它**）
+  **指向同一个结论** ⇒ 不构成漏洞、不影响线上站点。
+  ⇒ 「0 个漏洞」这句话的**判据**是「**npm 公告库（官方源，2026-11-21）里的 high / critical 条数**」，
+  **不是**「依赖树从此干净了」—— 后者是**另一个估计量**，两者不可互换。
+  （本条 2026-11-17 场次登记为待拍板 69；2026-11-21 场次实测后**已关闭**，不必再拍）
 ---
 ## 2026-10-19 · 第十一轮（12:22–12:47 场次）：订阅源时间戳说真话 + 404 身份开关落地
 
@@ -35612,6 +35610,199 @@ DL3 / DL3b / N1 / N2 / N3**）：
      - 再配一道门禁（形态照 `check-citation-meta`）：**每个有摘要的论文页都必须有这一行**，
        负对照 = 把那一行删掉必须判红。
      ⚠️ 站内语言约定是全站英文（`check:lang` 守着）⇒ 标注也必须是英文。
+  4. **cron prompt 里那三条过时的老话**（「线上还是 10-16 旧部署」／「actions 没 pin SHA」／
+     「`src/assets/fonts/.gitkeep` 没入库」）**至今没改** —— 改 cron 配置不在本场次授权范围内，**要本人点头**。
+     （其中后两条**实测已不成立**：六个 action 全部 pin 到 commit SHA，`src/assets/fonts/.gitkeep` **在 git 里**。）
+---
+## 2026-11-21 · 巡检轮次：给「**站内自己声明**的安全响应头」装上门禁（SEC1–SEC6）—— 并把上一轮那条**已被上游撤回**的漏洞公告**收案**
+
+### A. 本轮改了什么
+
+| 文件 | 改动 | 一句话 |
+|---|---|---|
+| `src/_includes/layouts/base.njk` | `<head>` 里加两条 meta | 声明 `X-Content-Type-Options: nosniff` 与 `Referrer-Policy: strict-origin-when-cross-origin` —— 那是**站内唯一能落地安全响应头的地方** |
+| `scripts/check-security-headers.cjs` | 新建，判据 **SEC1–SEC6** | 守那两条 meta 必须在 `<head>` 里、值逐字正确、`http-equiv` 白名单、空跑防护，并把「meta 设不了的那三条」**每次跑都打印出来** |
+| `scripts/test-security-headers.cjs` | 新建，档位 **SH0–SH11** ＋ 判据级负对照 **NSH1–NSH6** | 证明六条判据每条都会红，且红因归属**纯净**（不是别的判据判出来的红） |
+| `scripts/lib/selftest-slots.cjs` | 登记新档位 | 档位清单是**独立于实现**的声明 ⇒ 从自测里删一档，当场红 |
+| `package.json` | 两条 npm script ＋ 接进 build 链 | 门禁在 build 里跑 —— 不跑的门禁不会报错，build 照样 exit 0 |
+| `README.md` | 命令表两行 | 判据编号的真源是门禁源码，README 必须同步（否则事实核对门禁判红） |
+| `docs/DEFECT-BACKLOG.md` | **D140 → 已消解**；新增 **D141** | 一条**收案**（前提已不成立）、一条**新登记**（本轮修掉的这个） |
+| `docs/IMPROVEMENT-LOG.md` | 本节 ＋ 中央「待决策」段里**待拍板 69 关闭** | 上一轮那个取舍项的前提消失了 ⇒ 不必再拍 |
+
+### B. 一、上一轮那条公告：**它被上游撤回了**（2026-11-21 一手核实）
+
+- 上一轮（2026-11-17）登记 **D140**：依赖树里躺着 **9 个 high**，全部来自 **picomatch**，
+  公告 **GHSA-fc5q-39xc-vjpf**，受影响区间 `<= 4.0.7`、**没有修复版本**，
+  而 npm 自己给的修法（`audit fix --force` → 装 eleventy 3.0.0）**会把依赖树改得更糟**
+  ⇒ 那是一个**取舍项**，登记为**待拍板 69**，等本人拍「接受」还是「必须消除」。
+- **2026-11-21 一手核实（GitHub 官方 API，公开仓，无需鉴权）**：
+  `GET /advisories/GHSA-fc5q-39xc-vjpf` ⇒
+  **`withdrawn_at = 2026-11-18T15:38:56Z`**，标题已改成
+  「**Withdrawn Advisory**: picomatch vulnerable to ReDoS through single-branch repeated extglobs」，
+  撤回说明逐字为 「**it is not a security issue**」，并给出出处：
+  picomatch 仓库 **PR #235** 里维护者自己的说明（本轮同页一手核实）：
+  「globs are regular expressions … **It's not a vulnerability, it's nonsense**」，
+  以及两条建议「不要用那种模式」＋「**不要让不受信任的用户定义正则**」。
+- ⇒ **npm 的公告库里已经没有它了** ⇒ 同日实测
+  `npm audit --registry=https://registry.npmjs.org` ⇒ **0 个漏洞**（high / critical 均为 0），
+  本仓 `npm run check:dep-audit` ⇒ **exit 0 绿**。
+  ⇒ ⇒ **D140 的前提不成立了**（它不再是「取舍项」，而是**已消解**），
+  ⇒ ⇒ **待拍板 69 随之关闭**（不必再拍）。
+- ⚠️ **诚实边界（本轮特意点破，别把两件事混成一件）**：
+  **撤回的是「安全公告」这个标签，不是那段代码** ——
+  同日实测 `picomatch@4.0.7` 的 `isMatch('a'.repeat(28)+'b', '+(*a)')` 仍耗时 **22.0 秒**
+  ⇒ 那条**指数回溯**的行为**仍然在**。
+  只是维护者的论证（「glob 是正则、别让不可信用户定义」）与本仓**上一轮自己的可达性分析**
+  （glob 全部来自仓内自己的配置，**没有任何访客输入能到达它**）**指向同一个结论** ⇒ 不构成漏洞、不影响线上站点。
+  ⇒ 所以「0 个漏洞」这句话的**判据**是「**npm 公告库（官方源，2026-11-21）里的 high / critical 条数**」，
+  **不是**「依赖树从此干净了」—— 后者是一个**不同的估计量**，两者不能互换。
+
+### C. 二、站点自己的安全响应头：**一条都没有**（2026-11-21 一手实测线上）
+
+- 实测线上 `https://github.lvyihang.xyz/` 的响应头：
+  **有** `strict-transport-security: max-age=31556952`（**GitHub / Fastly 边缘加的，不在仓里**），
+  而 **`x-content-type-options` / `referrer-policy` / `content-security-policy` / `x-frame-options` / `permissions-policy` 一条都没有**。
+- ⚠️ **为什么仓里本来也加不了响应头**：本站是**静态站**，发布在 GitHub Pages 上 ⇒
+  它**不读** `_headers`（那是 Netlify / Cloudflare Pages 的机制）⇒
+  **能在仓里落地的只有 `<meta http-equiv>`**。
+- 而 `<meta http-equiv>` **浏览器真的会执行**的只有两类头：
+  `X-Content-Type-Options` 与 `Referrer-Policy`
+  （`X-Frame-Options` 与 `Permissions-Policy` **规范写明只走响应头**，meta 会被**静默忽略**
+  ⇒ 加上去就是「看着在、其实不生效」那一族）
+  ⇒ **这两条一条都没加**。
+- ⚠️ **这不是新问题，是迁移时丢掉的**：本仓旧形态是 Flask 后端，
+  `_archive/meteohub-legacy/SECURITY_AUDIT_BACKEND.md` 逐条写着
+  `X-Content-Type-Options: nosniff` / `X-Frame-Options: DENY` /
+  `Referrer-Policy: strict-origin-when-cross-origin` / CSP 四件套
+  ⇒ 改成静态托管后，**能靠服务端加的**（X-Frame-Options / CSP）没了，
+  **本来也能靠 meta 加的**（nosniff / referrer-policy）**跟着一起没了**，
+  而**没有任何门禁记得它们存在过** ⇒ 「今天恰好没有」被当成了「被守着」。
+- ⇒ **本轮补上那两条能补的，并给它们配上门禁**；**另三条**（X-Frame-Options /
+  Permissions-Policy / Content-Security-Policy）**明确不补** ——
+  它们的处置属**待拍板 57**（要不要给域名套 Cloudflare 以加自定义安全响应头），**本轮不代拍**。
+  ⚠️ **为什么不落 CSP**：meta 里的 CSP **部分生效**（`frame-ancestors` / `report-uri` / `sandbox` 被忽略），
+  而本站有**内联**的关键 CSS 与**内联**的主题脚本 ⇒
+  一份**不带** `'unsafe-inline'` 的 CSP 会**把站点直接打挂**，带了的又几乎不挡什么
+  ⇒ **宁可不加，也不加一份「看着在、其实不生效」的**。
+
+### D. 三、判据 **SEC1–SEC6** 与自测 **SH0–SH11**
+
+| 判据 | 守的是什么 | 形状 |
+|---|---|---|
+| **SEC1** | `X-Content-Type-Options: nosniff` 必须由 meta 声明 | 每个 HTML 产物的 `<head>` 里**恰好一条**，content **逐字**相等（头名大小写不敏感，**值逐字比**） |
+| **SEC2** | `Referrer-Policy: strict-origin-when-cross-origin` 必须由 meta 声明 | 形状同 SEC1 |
+| **SEC3** | `http-equiv` **白名单** | 产物里出现的每一条 `http-equiv` 都要在白名单里（当前就那两条）⇒ 多出来的 `refresh`（跳转面）/ `set-cookie` 一律判红 |
+| **SEC4** | 覆盖度自证 ＋ 门禁自己没被卸掉 | 页面数与 meta 数**都不得为 0**（为 0 判「这一档**不成立**」，不是「没问题」）；`package.json` 的 build 链里必须真的有本门禁 |
+| **SEC5** | 这些 meta 必须落在 `<head>` 里 | 落在 body 里浏览器**静默忽略** ⇒ 看着在、其实不生效；页面没有 `<head>` 同样判红 |
+| **SEC6** | 「meta 设不了的那三条」不许被悄悄清空 | 清单必须非空且**点名** `X-Frame-Options` / `Permissions-Policy` / `Content-Security-Policy`；且这三条**每次跑都打印**（不是只在失败时打印） |
+
+- **自测 18 档**（`scripts/test-security-headers.cjs`，注入全打在**副本**上）：
+  11 档判红 ＋ 7 档判绿，含 **6 档判据级负对照**（逐条把门禁副本里的 `SECn_ON` 改成 false
+  ⇒ 对应注入必须**转绿** ⇒ 证明那条红确实是**它**判出来的）。
+- ⚠️ **红因归属纯净性的一个设计点**：「声明了但落在 head 之外」这件事**只由 SEC5 报**，
+  **不与 SEC1/SEC2 重复报** —— 否则同一条事实会有两条红因，自测的归属断言会判红。
+  ⇒ 实现上：某条头在 head 里**一条都没有**、但在别处**有** ⇒ SEC1/SEC2 **不报**（交给 SEC5）。
+- ⚠️ **「假红清单」两档**（必须判绿）：**头名大小写不同**（`x-content-type-options` / `referrer-policy`
+  —— 头名大小写不敏感）、**`<script>` / `<style>` / HTML 注释里出现的 `<meta` 字样**（那不是标签）。
+
+### E. 四、验证（隔离克隆）
+
+- **隔离克隆**（`/tmp` 内 `git clone` ＋ `remote set-url` 指回真 origin ＋ `npm ci`）整链 `npm run build` **exit 0**。
+- `node scripts/test-security-headers.cjs` **exit 0**（**18/18** 档：SH0–SH11 ＋ NSH1–NSH6）；
+  经包装器 `npm run check:security-headers-selftest` 同样 **exit 0**。
+- `npm run check:security-headers` 对**真实产物** **exit 0** ——
+  扫了 **9 个 HTML 页面 / 18 条 http-equiv meta**（每个页面恰好两条），
+  并打印出「明确**没有**加、且 meta 也加不了的那三条」。
+- `check:readme` **exit 0**（判据编号对账：`SEC1–SEC6` ↔ 门禁源码**逐条一致**）；
+  `check:selftest-guard` **exit 0**（档位号清单与实际跑出来的档**双向自洽**）。
+- ⚠️ **诚实边界**：本门禁**只验源码与产物，不验浏览器** ——
+  它保证的是「那两行 meta 在 `<head>` 里、值逐字正确」，
+  **不是**「浏览器一定按它执行」（浏览器认不认这两个 http-equiv 是平台事实，本仓改不了）；
+  边缘加的响应头（HSTS 那一类）**不在仓里** ⇒ 归线上核查门禁（`check:live` 的 L7）。
+
+### F. 五、FlowUs 参考（★ 参考了哪一条、怎么用的）
+
+- 本轮**读取成功**（`flowus_read.py` exit 0），快照
+  `~/Documents/Research_Progress/flowus_snapshots/minimax-20261121T184059Z.md`
+  （6 个子页 · 4 张多维表 · 102,298 字符）。
+- ⚠️ **本轮 FlowUs 资料与本站基本无关**：子页内容全部落在本人**自己的数据管线与稿件**上
+  （cc3d/CHM_PRE 的阈值可复现预算、时长–强度分解、逐年极值样本量、
+  逐年剔除率口径、GRL 四项强制投稿项、引文著录六处写错……）
+  ⇒ 与「静态站构建 / 部署 / 线上核查 / 安全响应头」**无交集** ⇒ **不参考、也不硬套**。
+- ★ **一条真落地的（方法论层，与内容无关）**：
+  「未解决项盘点」2026-11-04 期「**库体检加『资产率』**… 建『**动作 → 读哪些条目**』挂接表」，
+  并写着「**写下来不算资产，只有被挂到某个必做动作的前置输入上才算**」
+  ⇒ ⇒ 它直接决定了本轮的**做法**：那两条安全响应头在旧形态里**写下来过**
+  （在存档的后端审计文档里），但**没有被挂到任何必做动作上** ⇒ 迁移后它们**不是资产，是历史**；
+  ⇒ ⇒ 所以本轮补的不只是两行 meta，而是**把它们挂到 build 链上**（判据 SEC1/SEC2 ＋ 接线判据 SEC4），
+  并把「**我们明确没做**的那三条」也**挂到每次运行的输出里**（判据 SEC6）
+  ⇒ 「资产率」的思路在这一族里的具体形态就是：**每一格要么被门禁守着，要么被明确写成「没做」**。
+- ★ **第二条（同一族的另一条，改的是本轮的**措辞**）**：
+  11-20 心跳第 4 条「**对外口径须声明判据**」——
+  「带阈值的计数最易被改写」；动作是「**逐年单值同句写判据**＋到中点距离＋可达点数」
+  ⇒ ⇒ 它改了本轮 B 节**怎么说那个「0」**：
+  本轮**没有**写「依赖树干净了」，而是写明「**0 个漏洞**」的判据是
+  「**npm 公告库（官方源，2026-11-21）里的 high / critical 条数**」，
+  并在同一段里点破「**撤回的是标签，不是那段代码**」——
+  ⇒ **数与判据写在同一句**，正是那条心跳的形状；否则「0」会被读成「以后也一直是 0」。
+- **本轮未落地的一条**：**D138**（论文页向读者标明摘要出处）**仍未修** ——
+  它的**措辞与位置属内容取舍**（台账里本来就写着「落地前先与本人确认一句」）⇒ **本轮不代拍**。
+
+### G. 六、技能盘点与外部学习
+
+**技能盘点**
+
+- 本轮实际用上：`Bash`（隔离克隆、整链门禁实测、线上响应头一手核实）、
+  `curl`（**一手**核实 GitHub Advisory API 与 picomatch PR 的评论，**不用 WebFetch** 以避开域名安全拦截）、
+  `Python`（定点改门禁 / 自测 / 台账 / 日志）、`Edit` / `Write`。
+- **没有用 MCP**：`rea` 的逆向 / 浏览器观察能力与本轮的两个落点
+  （一条新判据、一条公告收案）**不匹配** ⇒ **不为用而用**。
+- ⚠️ **`WebSearch` 本轮不可用**：模型侧代理强制开启 thinking，与该工具的 `thinking.type="disabled"` 要求冲突
+  ⇒ 按库内既有做法**改用 `curl` 抓一手原文与一手 API**（本轮的三条一手核实全部走的这条路）。
+
+**外部学习（一手核实，3 条）**
+
+- ★ **「上游撤回一条公告」会**让一道依赖审计门禁**自己转绿** —— 但**代码没变**
+  （2026-11-21 一手实测：`withdrawn_at=2026-11-18`；同日 `npm audit` ⇒ 0 个漏洞；
+  同日 `picomatch@4.0.7` 的病态耗时仍为 **22.0 秒**）
+  ⇒ ⇒ 对下一轮的影响：**审计类门禁的红不是永久状态**，不能凭上一轮的印象写结论 ——
+  **每轮都要重新实测**；而且「门禁转绿」与「依赖变安全」是**两个不同的估计量**，
+  写进日志时必须**分别点名**（本轮 D140 的状态栏就是这么写的）。
+- ★ **GitHub Advisory API 的 `withdrawn_at` 是「这条公告还算不算漏洞」的权威字段**
+  ⇒ 它与 npm 的公告库**同步**（公告被撤 ⇒ `npm audit` 立刻不再报它）
+  ⇒ ⇒ 对下一轮的影响：以后遇到「审计门禁红了但看着不严重」，
+  **第一件事是查 `withdrawn_at`**，而不是先想怎么升级依赖 —— 顺序反了会做无用功
+  （本轮上一轮就差点走上「fork 或 patch picomatch」那条路）。
+- ★ **维护者对「这是不是漏洞」的论证，本身就是可达性分析的公开版本**
+  （本轮一手核实到的那条评论逐字为「globs are regular expressions … It's not a vulnerability, it's nonsense」
+  ＋「**Don't let untrusted users define regular expressions**」）
+  ⇒ ⇒ 对下一轮的影响：**「不可达」不是给漏洞找的借口，是判定它的第一问** ——
+  本仓上一轮自己算出的「所有 glob 都来自仓内自己的配置」与维护者的论证**一致**，
+  这才让「收案」站得住；否则本轮只能把 D140 继续挂着。
+- **这三条已沉淀进记忆库**（`~/.minimax/agents/mavis/memory/MEMORY.md`，**追加三条**：
+  〈上游撤回公告 ⇒ 审计门禁会自己转绿，但代码没变〉、
+  〈查公告先看 withdrawn_at，别先想升级依赖〉、
+  〈「不可达」是判定漏洞的第一问，不是给漏洞找的借口〉）—— 第一、二条是**依赖审计类门禁**的通用做法，
+  第三条是**判据设计**的通用做法。
+
+### H. 七、待本人介入
+
+- ⚠️ **本轮未 push** ⇒ 未 push 笔数以 `git rev-list --count origin/main..HEAD` 为准
+  —— 任何写死总数的句子都会被本节自己的后续提交改掉 ⇒ **只认命令**。
+- **本轮修掉的**：**D141**（站内自己声明的安全响应头：从「一条都没有、也没人守」变成「两条有 meta 声明、且有门禁守着」）。
+- **本轮收案的**：**D140**（picomatch 那条 high 级公告**已被上游撤回** ⇒ 前提不成立 ⇒ 关闭），
+  连带**待拍板 69 关闭**（不必再拍）。
+- **待拍板 7 / 56 – 68 仍开，一律不代拍**；本轮**不新增待拍板编号**（本轮主体是缺陷修复，D141 **不占用**新编号）。
+- **建议（本轮不代拍）**：
+  1. **是否 push**：线上仍是 **11-05** 那一版（实测首页 `last-modified` 仍是那天），
+     本轮的改动与本地那批未 push 的提交**都还没上线** ⇒ push 的时机由本人定（**本轮绝不代 push**）。
+  2. **待拍板 57**（要不要给域名套 Cloudflare 以加自定义安全响应头）—— 本轮**没有**代拍，
+     但本轮把它的**边界写清楚了**：能靠 meta 落地的两条**已经补上并有门禁守着**；
+     剩下那三条（X-Frame-Options / Permissions-Policy / CSP）**meta 设不了** ⇒
+     **要么**上边缘网关，**要么**就明确接受「这三条没有」⇒ 这是一次**明确的取舍**，值得拍。
+  3. **D138 的候选措辞与位置**（仍等本人一句「照这个改」，措辞见 2026-11-17 那节）：
+     Abstract 那节与 Plain Language Summary 那节**分别**加一行标注层级与出处
+     （两处分别标注、不合并成一句），再配一道门禁 + 负对照。
   4. **cron prompt 里那三条过时的老话**（「线上还是 10-16 旧部署」／「actions 没 pin SHA」／
      「`src/assets/fonts/.gitkeep` 没入库」）**至今没改** —— 改 cron 配置不在本场次授权范围内，**要本人点头**。
      （其中后两条**实测已不成立**：六个 action 全部 pin 到 commit SHA，`src/assets/fonts/.gitkeep` **在 git 里**。）

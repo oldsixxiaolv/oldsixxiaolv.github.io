@@ -382,6 +382,17 @@ const SLOTS = {
     "SK0", "SK1", "SK2", "SK3", "SK4", "SK5", "SK6", "SK7",
     "SK7", "SK7", "SK8", "SK8", "SK9"
   ],
+  "test-security-headers.cjs": [
+    // SH0 基线 · SH1 缺 nosniff · SH2 值被改弱 · SH3 同一条头重复声明 ·
+    // SH4 缺 referrer-policy · SH5 值被改成宽松档 · SH6 白名单外的 http-equiv ·
+    // SH7 两条头落在 body 里（浏览器会静默忽略）· SH8 页面没有 <head> ·
+    // SH9 产物里一个 HTML 页面都没有（空跑防护）· SH10 门禁被从 build 链里摘掉 ·
+    // SH11「meta 设不了的那几条」清单被清空 · NSH1–NSH6 判据级负对照。
+    // ⚠️ 档位前缀用 **SH**（SEC 已被判据编号占用，两套号互不混用）。
+    "SH0", "SH1", "SH2", "SH3", "SH4", "SH5", "SH6", "SH7",
+    "SH8", "SH9", "SH10", "SH11", "NSH1", "NSH2", "NSH3", "NSH4",
+    "NSH5", "NSH6"
+  ],
   "test-site-js.cjs": [
     "JT0", "JT1", "JT2", "JT3", "JT4", "JT5", "JT6", "JT7",
     "JT8", "JT9", "JT10", "JT11", "JT12", "JT13", "JT14", "JT15",
