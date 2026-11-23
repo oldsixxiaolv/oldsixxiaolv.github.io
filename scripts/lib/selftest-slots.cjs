@@ -97,6 +97,18 @@ const SLOTS = {
     "M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7",
     "M8", "M9"
   ],
+  // 引文权威对账门禁（scripts/check-citation-authority.cjs）的夹具自测。
+  //   CN0–CN28：基线与逐条注入（CA1–CA10 每条都有能证明它变红的一档，
+  //   外加 5 档**假红对照**：权威记录里的 Unicode 连字符 / SPDX 形态许可证 /
+  //   带 legalcode 的许可证 URL / ORCID 前缀 / 在线那条路）。
+  //   NCN1–NCN10：判据级负对照（逐条卸掉 CA1–CA10 后对应注入必须转绿）。
+  "test-citation-authority.cjs": [
+    "CN0", "CN1", "CN2", "CN3", "CN4", "CN5", "CN6", "CN7", "CN8", "CN9",
+    "CN10", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17", "CN18",
+    "CN19", "CN20", "CN21", "CN22", "CN23", "CN24", "CN25", "CN26", "CN27",
+    "CN28", "NCN1", "NCN2", "NCN3", "NCN4", "NCN5", "NCN6", "NCN7", "NCN8",
+    "NCN9", "NCN10"
+  ],
   "test-citation-meta.cjs": [
     "M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7",
     "M8", "M9", "M10", "M11", "M12", "M13", "M14", "M15"

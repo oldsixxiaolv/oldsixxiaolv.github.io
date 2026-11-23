@@ -292,7 +292,18 @@ module.exports = function (eleventyConfig) {
     }
   };
 
-  // 顶层 favicon（可选，避免 404）
+  // 顶层 favicon —— 过去这一行是**空转**的（D143）：
+  //   它 passthrough 的是 `src/favicon.ico`，而**那个文件当时并不存在**
+  //   ⇒ Eleventy 静默跳过 ⇒ 线上 `/favicon.ico` 一直 404，
+  //   而这行注释偏偏写着「避免 404」⇒ 「看着在、其实不生效」那一族。
+  // 现在 `src/favicon.ico` **真的存在**（16 / 32 / 48 三档，由
+  // `src/assets/favicon.svg` 渲染而成），所以这一行真的把 `/favicon.ico` 发布出去。
+  // ⚠️ **两条口径各管各的**：页面上声明的是 SVG（`base.njk` 的
+  //    `<link rel="icon" type="image/svg+xml">`），认 SVG 的浏览器用它；
+  //    ico 这一份是给**按惯例去取 `/favicon.ico` 的客户端**（部分爬虫、旧客户端）
+  //    的 —— 两者内容一致（同一枚标记），不是两套设计。
+  // ⚠️ **诚实的边界**：ico 是**入库的二进制**，由 SVG 手工渲染生成；
+  //    改了 SVG 之后**要重新生成**它（这一步没有门禁守着，是人做的）。
   eleventyConfig.addPassthroughCopy("src/favicon.ico");
 
   /* ---------- 1b. Phase 2B.5：components 拆分 → dev/prod 双模生成 ----------

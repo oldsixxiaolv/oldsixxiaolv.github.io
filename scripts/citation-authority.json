@@ -1,0 +1,89 @@
+{
+  "$comment": "权威登记记录快照 —— 由 `npm run check:citation-authority-refresh` 从 Crossref / DataCite 抓取生成。**它是外部事实的副本，不是站内自己写的数据**：改它等于改尺子，而 diff 会把这件事显出来（对比 scripts/check-citation-authority.cjs 的说明）。",
+  "generated_at": "2026-11-23T18:46:38.808Z",
+  "records": [
+    {
+      "id": "crossref:10.1029/2026jd046836",
+      "authority": "crossref",
+      "doi": "10.1029/2026JD046836",
+      "source": "https://api.crossref.org/works/10.1029%2F2026JD046836",
+      "fetched_at": "2026-11-23T18:46:38.808Z",
+      "fields": {
+        "title": "New Insights From TRMM Legacy: Stage‐Dependent Relationships Between Lightning and Convective Structure in Thunderstorms Over Tropical Africa",
+        "journal": "Journal of Geophysical Research: Atmospheres",
+        "shortJournal": "JGR Atmospheres",
+        "volume": "131",
+        "issue": "11",
+        "articleNumber": "e2026JD046836",
+        "pages": null,
+        "publisher": "American Geophysical Union (AGU)",
+        "issnPrint": "2169-897X",
+        "issnElectronic": "2169-8996",
+        "issnAll": [
+          "2169-897X",
+          "2169-8996"
+        ],
+        "issnRolesKnown": true,
+        "published": "2026-06-01",
+        "publishedOnline": "2026-06-01",
+        "publishedPrint": "2026-06-16",
+        "received": "2026-04-04",
+        "accepted": "2026-05-22",
+        "authors": [
+          {
+            "given": "Xueke",
+            "family": "Wu",
+            "orcid": "https://orcid.org/0000-0001-6144-0120"
+          },
+          {
+            "given": "Yihang",
+            "family": "Lyu",
+            "orcid": "https://orcid.org/0009-0005-3511-0546"
+          },
+          {
+            "given": "Xiaoqun",
+            "family": "Hu",
+            "orcid": null
+          },
+          {
+            "given": "Zihao",
+            "family": "Zhang",
+            "orcid": null
+          },
+          {
+            "given": "Yuhang",
+            "family": "Hu",
+            "orcid": null
+          },
+          {
+            "given": "Guohao",
+            "family": "Hu",
+            "orcid": "https://orcid.org/0009-0002-2576-1108"
+          },
+          {
+            "given": "Xingyi",
+            "family": "Lin",
+            "orcid": null
+          }
+        ],
+        "pdf": "https://agupubs.onlinelibrary.wiley.com/doi/pdf/10.1029/2026JD046836"
+      }
+    },
+    {
+      "id": "datacite:10.5281/zenodo.18041880",
+      "authority": "datacite",
+      "doi": "10.5281/zenodo.18041880",
+      "source": "https://api.datacite.org/dois/10.5281%2Fzenodo.18041880",
+      "fetched_at": "2026-11-23T18:46:38.808Z",
+      "fields": {
+        "doi": "10.5281/zenodo.18041880",
+        "resourceType": "Dataset",
+        "version": "2.0",
+        "registeredTitle": "New Insights from TRMM Legacy: Stage-Dependent Relationships Between Lightning and Convective Structure in Thunderstorms Over Tropical Africa",
+        "conceptDoi": "10.5281/zenodo.16662143",
+        "license": "cc-by-4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/legalcode"
+      }
+    }
+  ]
+}
