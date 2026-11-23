@@ -35921,15 +35921,16 @@ DL3 / DL3b / N1 / N2 / N3**）：
 
 ### E. 四、验证（隔离克隆）
 
-- **隔离克隆**（`/tmp` 内 `git clone` ＋ `remote set-url` 指回真 origin ＋ `npm ci`）
-  整链 `npm run build` **exit 0**（基线那一轮，HEAD = `2c13ede`）。
+- **隔离克隆**（`/tmp` 内 `git clone` ＋ `remote set-url` 指回真 origin ＋ `npm ci`）整链 `npm run build`：
+  **基线那一轮**（HEAD = `2c13ede`）**exit 0**；本轮改动后的**前两次分别抓到 D144 与 D145**（见下）；
+  **最终提交 `d5e4d6f` 的整链 build exit 0**（第三次克隆，干净重跑）。
 - `node scripts/check-citation-authority.cjs`（**离线**）对**真实数据** **exit 0** ——
   核了 1 条论文声明 + 1 条数据集声明、**25 个字段**。
 - `node scripts/check-citation-authority.cjs --online`（**真连** Crossref / DataCite）
   同样 **exit 0** —— 两路共用同一套比较代码，只是权威侧来源不同。
 - `node scripts/test-citation-authority.cjs` **exit 0**（**40/40** 档）；
   经包装器 `npm run check:citation-authority-selftest` 同样 **exit 0**，
-  静态清单守卫核对 **40 条编号**双向自洽（全仓 **70** 道接在 build 链上的自测 / **1755** 条档位号）。
+  静态清单守卫核对 **40 条编号**双向自洽（全仓 **70** 道接在 build 链上的自测 / **1756** 条档位号）。
 - `check:readme` **exit 0**（判据编号对账：README 的 CA1–CA10 ↔ 门禁源码逐条一致）；
   `check:gates` exit 0（门禁接线对账）、`check:decision-ids` exit 0、
   `check:log-sections` exit 0、`check:tracked-refs` exit 0、`check:secrets` exit 0、
