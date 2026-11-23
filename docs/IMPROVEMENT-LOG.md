@@ -35814,7 +35814,7 @@ DL3 / DL3b / N1 / N2 / N3**）：
 | 文件 | 改动 | 一句话 |
 |---|---|---|
 | `scripts/check-citation-authority.cjs` | 新建，判据 **CA1–CA10** | 把 `site.js` 里**手写**的引文事实与 **Crossref / DataCite 的权威登记记录**逐条对账 —— 这是**真源本身**的对账，与「各出口之间是否一致」是两件事 |
-| `scripts/test-citation-authority.cjs` | 新建，档位 **CN0–CN28** ＋ 判据级负对照 **NCN1–NCN10** | 证明十条判据每条都会红、红因归属纯净、且**不假红**（Unicode 连字符 / SPDX 许可证 / legalcode 尾巴 / ORCID 前缀一律放行） |
+| `scripts/test-citation-authority.cjs` | 新建，档位 **CN0–CN28 ＋ CN25b** ＋ 判据级负对照 **NCN1–NCN10** | 证明十条判据每条都会红、红因归属纯净、且**不假红**（Unicode 连字符 / SPDX 许可证 / legalcode 尾巴 / ORCID 前缀一律放行） |
 | `scripts/citation-authority.json` | 新建 | 权威登记记录的**快照**（带 `source` / `fetched_at` / 投影后的字段）—— 离线那一路的数据来源 |
 | `scripts/lib/selftest-slots.cjs` | 登记 39 条新档位 | 档位清单**独立于实现** ⇒ 从自测里删一档，当场红 |
 | `package.json` | 三条 npm script ＋ 两条接进 build 链 | 离线门禁接在链上（**零网络**）；刷新那条**不接**（网络会假红），按需手动跑 |
@@ -35856,7 +35856,7 @@ DL3 / DL3b / N1 / N2 / N3**）：
   ⇒ 所以这一条是**看护缺口**，不是「现在正错着」——
   与 D108（注入面）、D136（凭据不发布）同一族：**「今天恰好对」被当成了「被守着」**。
 
-### C. 二、判据 **CA1–CA10** 与自测 **CN0–CN28 / NCN1–NCN10**
+### C. 二、判据 **CA1–CA10** 与自测 **CN0–CN28 ＋ CN25b / NCN1–NCN10**
 
 | 判据 | 守的是什么 | 形状 |
 |---|---|---|
@@ -35884,11 +35884,11 @@ DL3 / DL3b / N1 / N2 / N3**）：
 - ⚠️ **一处刻意不比**：`software.publisher` 站内写「Zenodo」，而 DataCite 登记里是
   「Lyu yihang」（Zenodo 把数据作者填进了 publisher 字段）⇒ **不比**
   （`site.js` 的注释已写明「publisher 是唯一没照抄登记的一项」）。
-- **自测 39 档**（`scripts/test-citation-authority.cjs`，注入全打在**副本**上）：
+- **自测 40 档**（`scripts/test-citation-authority.cjs`，注入全打在**副本**上）：
   23 档判红 ＋ 16 档判绿，含 **10 档判据级负对照**
   （逐条把门禁副本里的 `CAn_ON` 改成 false ⇒ 对应注入必须**转绿**），
-  含 **5 档假红对照**（Unicode 连字符、SPDX 许可证、legalcode 尾巴、ORCID 前缀、
-  在线那条路），含 **3 档在线模式**（一致 ⇒ 绿；权威记录与站内不一致 ⇒ 判红 CA2；
+  含 **6 档假红对照**（Unicode 连字符、SPDX 许可证、legalcode 尾巴、ORCID 前缀、
+  **DOI 大小写**、在线那条路），含 **3 档在线模式**（一致 ⇒ 绿；权威记录与站内不一致 ⇒ 判红 CA2；
   权威记录取不到 ⇒ 判红 CA1 —— **不是**「没问题」，是「判不了」）。
 - ⚠️ **一个实测到的环境事实，值得记下来**：自测原本想用「本地假 HTTP 服务器」
   来覆盖在线那条路 —— **本机沙箱里子进程连不上父进程的 127.0.0.1**
@@ -35925,9 +35925,9 @@ DL3 / DL3b / N1 / N2 / N3**）：
   核了 1 条论文声明 + 1 条数据集声明、**25 个字段**。
 - `node scripts/check-citation-authority.cjs --online`（**真连** Crossref / DataCite）
   同样 **exit 0** —— 两路共用同一套比较代码，只是权威侧来源不同。
-- `node scripts/test-citation-authority.cjs` **exit 0**（**39/39** 档）；
+- `node scripts/test-citation-authority.cjs` **exit 0**（**40/40** 档）；
   经包装器 `npm run check:citation-authority-selftest` 同样 **exit 0**，
-  静态清单守卫核对 **39 条编号**双向自洽（71 道自测 / 1793 条档位号）。
+  静态清单守卫核对 **40 条编号**双向自洽（全仓 **70** 道接在 build 链上的自测 / **1755** 条档位号）。
 - `check:readme` **exit 0**（判据编号对账：README 的 CA1–CA10 ↔ 门禁源码逐条一致）；
   `check:gates` exit 0（门禁接线对账）、`check:decision-ids` exit 0、
   `check:log-sections` exit 0、`check:tracked-refs` exit 0、`check:secrets` exit 0、
@@ -35960,7 +35960,7 @@ DL3 / DL3b / N1 / N2 / N3**）：
   ② 凡「两边可能不同形、且本仓无从判断谁对」的地方，一律选**代价小的一侧**：
   ISSN 的角色**不猜**（权威记录没标就只比集合）、`software.publisher` **不比**、
   许可证按**归一化形态**比而不是逐字比；
-  ③ 归一化必须真的生效 ⇒ 5 档假红对照专门守它（否则判据会因形态差异而**恒红**，
+  ③ 归一化必须真的生效 ⇒ 6 档假红对照专门守它（否则判据会因形态差异而**恒红**，
   那等于把判据焊死）。
 - ★ **第三条（同一族的另一条，改的是本轮的**做法**）**：
   2026-11-04 期「库体检加『**资产率**』：资产率 = 被必做动作读到的条目 ÷ 条目总数」
@@ -35998,7 +35998,7 @@ DL3 / DL3b / N1 / N2 / N3**）：
   ⇒ ⇒ 对下一轮的影响：**做「跨系统对账」类门禁时，第一件要设计的是归一化，
   第二件才是判据** —— 不先归一，判据会因形态差异而**恒红**，
   而「恒红」比「恒绿」更难发现（它会训练人忽略这一格）。
-  ⇒ 这条已经写进本门禁的注释与 5 档假红对照。
+  ⇒ 这条已经写进本门禁的注释与 6 档假红对照。
 - ★ **权威登记 API 是**机器可读、免鉴权、不拦机器人**的一手来源** ——
   实测：`api.crossref.org` 与 `api.datacite.org` 都能稳定返回结构化记录
   （含 `issn-type` 这种**权威自己标角色**的字段），且能拿到 `assertion`

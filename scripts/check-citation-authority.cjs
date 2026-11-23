@@ -254,16 +254,19 @@ function collectTwoCopyChecks(site) {
     const sw = pub.software;
     out.push({
       label: `数据集 DOI（author.zenodoDoi ↔ publications["${pub.key}"].software.doi）`,
+      kind: "doi",
       a: auth.zenodoDoi ?? null,
       b: sw.doi ?? null,
     });
     out.push({
       label: `数据集类型（author.zenodoType ↔ publications["${pub.key}"].software.resourceType）`,
+      kind: "text",
       a: auth.zenodoType ?? null,
       b: sw.resourceType ?? null,
     });
     out.push({
       label: `数据集 URL（author.zenodo ↔ publications["${pub.key}"].software.url）`,
+      kind: "url",
       a: auth.zenodo ?? null,
       b: sw.url ?? null,
     });
@@ -355,8 +358,16 @@ function licenseCheck(siteVal, authVal) {
 function urlCheck(siteVal, authVal) {
   return normUrl(siteVal) === normUrl(authVal);
 }
+/**
+ * DOI 比较：**大小写不敏感**。
+ * ⚠️ DOI 的解析规则就是大小写不敏感的（doi.org 对 `10.1029/2026JD046836` 与
+ *   `10.1029/2026jd046836` 一视同仁）⇒ 逐字比会在权威记录改了大小写时**假红**。
+ */
 function doiCheck(siteVal, authVal) {
-  return normText(siteVal) === normText(authVal);
+  const a = normText(siteVal);
+  const b = normText(authVal);
+  if (a === null || b === null) return a === b;
+  return a.toLowerCase() === b.toLowerCase();
 }
 /**
  * 数值比较（year / month）。
@@ -716,7 +727,7 @@ async function main() {
      「看起来在、其实不生效」那一族。 */
   if (CA9_ON) {
     for (const chk of collectTwoCopyChecks(site)) {
-      compareField("CA9", "站内", chk.label, chk.a, chk.b, "url");
+      compareField("CA9", "站内", chk.label, chk.a, chk.b, chk.kind);
     }
   }
 

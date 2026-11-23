@@ -679,6 +679,23 @@ const CASES = [
   },
   /* ---------- 在线模式（本地假服务器） ---------- */
   {
+    id: "CN25b",
+    name: "假红对照：DOI 的大小写不同（DOI 解析大小写不敏感）不得判红",
+    expect: "green",
+    seen: [],
+    run: () => {
+      const snap = mutateSnapshot((s) => {
+        dataciteFields(s).doi = FIXTURE_DS_DOI.toUpperCase();
+      });
+      const site = mutateSite((s) => {
+        s.publications[0].software.doi = FIXTURE_DS_DOI.toUpperCase();
+        s.author.zenodoDoi = FIXTURE_DS_DOI.toUpperCase();
+      });
+      const dir = makeFixture({ site, snapshot: snap });
+      return runGate(dir);
+    },
+  },
+  {
     id: "CN26",
     name: "在线模式：权威 API 的原始响应与站内声明一致 ⇒ 判绿",
     expect: "green",

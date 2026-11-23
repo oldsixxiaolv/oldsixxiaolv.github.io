@@ -105,7 +105,7 @@ const SLOTS = {
   "test-citation-authority.cjs": [
     "CN0", "CN1", "CN2", "CN3", "CN4", "CN5", "CN6", "CN7", "CN8", "CN9",
     "CN10", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17", "CN18",
-    "CN19", "CN20", "CN21", "CN22", "CN23", "CN24", "CN25", "CN26", "CN27",
+    "CN19", "CN20", "CN21", "CN22", "CN23", "CN24", "CN25", "CN25b", "CN26", "CN27",
     "CN28", "NCN1", "NCN2", "NCN3", "NCN4", "NCN5", "NCN6", "NCN7", "NCN8",
     "NCN9", "NCN10"
   ],
