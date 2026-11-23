@@ -51,7 +51,7 @@
  *   SP8  README 完全没声明 Node 版本                   → RD2
  *   SP9  package.json 的命令少到认不满下限             → RD5（命令数不足；
  *        裁剪时**保留「声明了判据编号的门禁行」对应的 script**，否则 RD6/RD7b 连坐）
- *   SP10 一个对外出口都认不出来                        → RD4×6 + RD5
+ *   SP10 一个对外出口都认不出来                        → RD4×N + RD5（N = 产物推导出的出口数）
  *   SP11 README 不存在                                 → 早期退出型
  *   SP12 package.json 不存在                           → 早期退出型
  *   SP13 package.json 是坏 JSON                        → 早期退出型
@@ -190,6 +190,35 @@ function makeSandbox(mut) {
   };
   if (mut) mut(sb);
   return sb;
+}
+
+/**
+ * 产物**顶层**的非 HTML 文件名 —— 即门禁 check-readme.cjs 认定的「对外出口」。
+ *
+ * ⚠️ **必须从产物推导**，不能写死：门禁那边的清单是**推导**出来的
+ *   （产物里多一个文件就多一个出口），而这一档的注入若写死，
+ *   产物里一旦多出一个出口（例如本轮新增的 favicon.ico），
+ *   注入就**不再覆盖全部出口** ⇒ 门禁仍认得出那个出口
+ *   ⇒ RD5「一个对外出口都没认出来」**不触发**
+ *   ⇒ 期望的红因条数与实际对不上 ⇒ **这一档自己判红**（假红）。
+ *   ⇒ 所以：注入用的清单与期望条数，**都从这里推导**。
+ */
+function topLevelOutletNames(siteDir) {
+  const out = [];
+  for (const e of fs.readdirSync(siteDir, { withFileTypes: true })) {
+    if (!e.isFile()) continue;
+    if (e.name.startsWith("._")) continue; // macOS 资源叉
+    if (e.name.endsWith(".html")) continue;
+    out.push(e.name);
+  }
+  out.push("CITATION.cff"); // 仓库根那个也是对外出口（门禁同样认它）
+  return out.sort();
+}
+
+/** 词边界与门禁 RD4 用**同一条**规则（后面跟一个点不算「提到这个出口」）。 */
+function outletMentionRe(name) {
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![A-Za-z0-9._-])${esc}(?![A-Za-z0-9._-])`, "g");
 }
 
 function readmeOf(sb) {
@@ -739,31 +768,53 @@ function breakAllPaths(readme) {
   });
 }
 
-/* SP10：一个对外出口都认不出来 ⇒ RD4×6 + RD5
+/* SP10：一个对外出口都认不出来 ⇒ RD4×N + RD5（N = 推导出来的出口数）
  *   做法：**只改 README**（产物一个字都不动）：把出口的**路径形态**那几行整行删掉，
- *   再把剩下**不带斜杠**的出口名（feed.xml / robots.txt / CITATION.cff）改掉。
+ *   再把剩下**不带斜杠**的出口名改掉。
  *   ⚠️ 为什么不动产物：删掉产物里的出口文件 ⇒ README 里那些路径变成「不存在」
  *      ⇒ RD1 连坐 5 条 ⇒ 判据集合不再恰为（第一版就这么坏跑过）。
  *   ⚠️ 路径形态**只能整行删、不能改名**：改成别的名字它在产物里就不存在了 ⇒ RD1 照样红。
  *   ⚠️ 行过滤的正则必须排除 `.njk`（目录树那行里有 "/publications.ris.njk"，
- *      它不是路径形态，删了整行会平白少掉别的内容）。 */
+ *      它不是路径形态，删了整行会平白少掉别的内容）。
+ *   ⚠️ **出口清单从产物推导**（topLevelOutletNames）—— 写死的话，
+ *      产物里多一个出口（本轮的 favicon.ico）这一档就**不再覆盖全部出口**
+ *      ⇒ RD5 不触发 ⇒ 期望与实际对不上 ⇒ 这一档自己判红（假红）。 */
 {
   const sb = makeSandbox();
-  const SLASH_OUTLET =
-    /\/(publications\.bib|publications\.ris|feed\.xml|sitemap\.xml|robots\.txt)(?![\w.])/;
+  const outlets = topLevelOutletNames(sb.siteDir);
+  const escRe = (n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const SLASH_OUTLET = new RegExp(
+    `/(?:${outlets.map(escRe).join("|")})(?![\\w.])`
+  );
   const lines = readmeOf(sb).split("\n");
   const kept = lines.filter((l) => !SLASH_OUTLET.test(l));
   if (kept.length === lines.length) {
     throw new Error("SP10 注入锚点不存在：README 里没有出口的路径形态 —— 坏跑");
   }
   let text = kept.join("\n");
-  text = replaceAllWords(text, "feed.xml", "feed-zz.xml");
-  text = replaceAllWords(text, "robots.txt", "robots-zz.txt");
-  text = replaceAllWords(text, "CITATION.cff", "CITATION-zz.cff");
+  /* 把**仍留在文本里的**出口名逐个改掉（词边界与门禁 RD4 同一条规则，
+     所以「publications.ris.njk」这种更长的路径不会被误伤）。 */
+  for (const name of outlets) {
+    const re = outletMentionRe(name);
+    if (re.test(text)) {
+      text = text.replace(re, name.replace(/\./g, "-zz."));
+    }
+  }
+  /* 注入必须**真的**把每一个出口名都中性化了 —— 否则门禁仍认得出某个出口
+     ⇒ RD5 不触发 ⇒ 这一档变成「期望红因对不上」的坏跑（而不是判据没触发）。 */
+  for (const name of outlets) {
+    const re = outletMentionRe(name);
+    if (re.test(text)) {
+      throw new Error(
+        `SP10 注入没有覆盖全部出口：README 里还留着「${name}」的提及 —— 坏跑`
+      );
+    }
+  }
   writeReadme(sb, text);
-  expectRed("SP10 一个对外出口都认不出来", sb, ["RD4", "RD4", "RD4", "RD4", "RD4", "RD4", "RD5"], {
+  const want = outlets.map(() => "RD4").concat(["RD5"]);
+  expectRed("SP10 一个对外出口都认不出来", sb, want, {
     mustContain: "一个对外出口都没认出来",
-    rows: 7,
+    rows: want.length,
   });
 }
 
