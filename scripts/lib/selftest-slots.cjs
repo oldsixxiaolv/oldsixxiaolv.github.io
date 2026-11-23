@@ -411,7 +411,7 @@ const SLOTS = {
     "JT16", "JT17"
   ],
   "test-site-language.cjs": [
-    "TX0", "TX1", "TX2", "TX3", "TX4", "TX5", "TX6"
+    "TX0", "TX1", "TX2", "TX3", "TX4", "TX5", "TX6", "TX7"
   ],
   "test-tag-leak.cjs": [
     "N0", "N1", "N2", "N3", "N4", "N5", "N6", "N7",

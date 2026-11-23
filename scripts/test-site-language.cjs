@@ -23,6 +23,9 @@
  *   TX3 把语言门禁的 robots.njk 加回豁免清单 ⇒ TX3 判红（它成了暗门）
  *   TX4 把产物 feed.xml 的 lastBuildDate 改掉 ⇒ TX2 判红（两个出口不同刻）
  *   TX5 负对照：把门禁副本的 CJK 判定卸掉 ⇒ TX1 注入必须转绿
+ *   TX7 产物根目录里多一个**二进制**文件（favicon.ico 那一类）⇒ 必须**跳过**、不得判红
+ *      （2026-11-23 场次实测坐实：二进制按 utf8 读出来，压缩字节里随机出现的
+ *        中日韩序列会把 TX1 顶成**假红**）
  *   TX6 负对照：把门禁副本 TX3 里「剥掉注释后再判」这一步卸掉 ⇒ TX3 注入必须转绿
  *      （这一档专门证明 TX3 的判据确实是「剥注释后仍含中文」，
  *        而不是「文件里有中文就算」—— 后者会把「中文只在注释里」也放过去）
@@ -196,6 +199,38 @@ function record(id, ok, detail) {
     "TX4 feed.xml 的 lastBuildDate 与 robots 不同刻 ⇒ 判红",
     hit,
     hit ? "红了，红因点名 lastBuildDate 对表" : `code=${r.code}\n${r.out}`
+  );
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+/* ---------------- TX7：产物根目录里多一个二进制文件 ⇒ 必须跳过，不得判红 ----------------
+ *
+ * 为什么要这一档（2026-11-23 场次实测坐实）：
+ *   本轮往产物根目录里加了一个 `favicon.ico`（二进制）⇒ TX1 把它按 utf8 读出来，
+ *   压缩字节里随机出现的中日韩序列让它**判红** —— 而那是**假红**：
+ *   「这个出口里有没有中文」对二进制文件根本不成立。
+ *   这一档把那个二进制文件（**故意**塞进一段能被解码成中文的字节）放进副本，
+ *   证明门禁**跳过它**而不是判它红。
+ */
+{
+  const dir = makeSandbox();
+  const bin = path.join(dir, "_site", "favicon.ico");
+  fs.writeFileSync(
+    bin,
+    Buffer.concat([
+      Buffer.from([0x00, 0x00, 0x01, 0x00]),
+      Buffer.from("中", "utf8"), // ← 故意放一段能被解码成中日韩字符的字节
+      Buffer.from([0x00, 0x00, 0x0a, 0x00]),
+    ])
+  );
+  const r = runGate(dir);
+  const ok = r.code === 0;
+  record(
+    "TX7 产物根目录里的二进制文件 ⇒ 跳过，不判红",
+    ok,
+    ok
+      ? "门禁跳过了二进制文件（并在输出里点出跳过了什么）"
+      : `二进制文件不该让门禁红，却 exit ${r.code}\n${r.out}`
   );
   fs.rmSync(dir, { recursive: true, force: true });
 }

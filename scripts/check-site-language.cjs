@@ -125,6 +125,37 @@ function walk(dir) {
   return found;
 }
 
+/**
+ * 二进制判别：文件头 8 KB 里有没有 NUL 字节（`file` 与 git 用的同一条启发式）。
+ *
+ * ⚠️ 为什么需要它（2026-11-23 实测坐实，不是假想）：
+ *   产物根目录里除了文本出口，还可能有**二进制**（本轮新增的 `favicon.ico`
+ *   就是一例）⇒ 把它按 utf8 读出来，压缩过的字节里**随机**会出现能被解码成
+ *   中日韩字符的序列 ⇒ TX1 判红 —— 而那是**假红**：
+ *   「这个出口里有没有中文」这个问题对二进制文件**根本不成立**。
+ *   ⇒ 二进制文件**跳过**，但**必须每次都打印出来**（不许静默跳过：
+ *   静默跳过 = 「我们没看它」这件事从输出里消失）。
+ */
+function isBinaryFile(abs) {
+  let fd;
+  try {
+    fd = fs.openSync(abs, "r");
+    const buf = Buffer.alloc(8192);
+    const n = fs.readSync(fd, buf, 0, 8192, 0);
+    return buf.subarray(0, n).includes(0);
+  } catch (_) {
+    return false;
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch (_) {
+        /* 关不掉就算了：不影响判定 */
+      }
+    }
+  }
+}
+
 /* ---------------- TX1：对外出口全英文 ---------------- */
 
 let exportFiles = [];
@@ -135,12 +166,21 @@ if (!fs.existsSync(SITE)) {
   process.exit(1);
 }
 
+/* ⚠️ `binaryExports` = 产物根目录里**按文本判不了**的那些文件（favicon.ico 那一类）。
+   它们**不进** `exportFiles`（TX1 判的是「文本出口里有没有中文」，
+   而二进制里没有「语言」这一格）⇒ TX4 的覆盖度自证也只数**真的扫过**的那些。 */
+const binaryExports = [];
 for (const e of fs.readdirSync(SITE, { withFileTypes: true })) {
   if (!e.isFile()) continue;
   if (path.extname(e.name).toLowerCase() === ".html") continue;
+  if (isBinaryFile(path.join(SITE, e.name))) {
+    binaryExports.push(e.name);
+    continue;
+  }
   exportFiles.push(e.name);
 }
 exportFiles.sort();
+binaryExports.sort();
 
 for (const name of exportFiles) {
   const abs = path.join(SITE, name);
@@ -162,7 +202,13 @@ for (const name of exportFiles) {
     }
   });
 }
-notes.push(`TX1 扫了 ${exportFiles.length} 个对外出口：${exportFiles.join(" / ")}`);
+notes.push(
+  `TX1 扫了 ${exportFiles.length} 个对外出口：${exportFiles.join(" / ")}` +
+    (binaryExports.length
+      ? `（另跳过 ${binaryExports.length} 个**二进制**文件：${binaryExports.join(" / ")} —— ` +
+        "二进制里没有「语言」这一格，判「有没有中文」是假红；跳过这件事每次都打印，不静默）"
+      : "")
+);
 
 /* ---------------- TX2：构建时刻标记是结构化且说真话 ---------------- */
 
