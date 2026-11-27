@@ -36081,3 +36081,207 @@ DL3 / DL3b / N1 / N2 / N3**）：
      「`src/assets/fonts/.gitkeep` 没入库」）**至今没改** —— 改 cron 配置不在本场次
      授权范围内，**要本人点头**。（其中后两条**实测已不成立**：六个 action 全部 pin 到
      commit SHA，`src/assets/fonts/.gitkeep` **在 git 里**。）
+
+---
+
+## 2026-11-27 · 巡检轮次：**积压刹车中的一次只读体检** + 首次用 ARIS 双盲核对把 `.bib` 逐字段对了一遍权威记录 —— 并把「胶囊的登记事实至今无人核」这条**登记为待修**（只拟候选修法，不代拍落地）
+
+### A. 本轮定位（**先说清本轮做了什么、没做什么**）
+
+**积压刹车中**（本地 ahead **28** ≥ 15 阈值）⇒ 本轮**不做任何产品代码改动**：
+不新增门禁、不新增判据、不改 `site.js`、不改 CI、不改 `.bib`。
+本轮产出是**体检结论 + 一条已登记的待修项 + 一次外部核对**，
+**改动的文件只有两个文档**（`docs/DEFECT-BACKLOG.md` 与本文件，见 §C 末）。
+
+**为什么连「修一个真缺陷」都不做**：刹车规则要求本轮只做
+「隔离构建门禁与真实高危缺陷核查」；本轮确实找到了一处真实缺口
+（§C 的 D146），但它是**覆盖度缺口**而非**线上正在输出错误内容**的缺陷，
+且修它要新增门禁代码与权威快照记录 —— 那是「新功能」，正是刹车要挡的东西。
+⇒ 本轮的处置是：**把缺口查清、登记成待修项、把修法写清楚，留给刹车解除后那一轮落地**。
+
+### B. 只读体检结论（逐条实测，**命令跑过的与静态读文件看的分开标注**）
+
+| 项 | 怎么查的 | 实测 | 结论 |
+|---|---|---|---|
+| 隔离克隆整链 `npm run build` | **命令实跑**（`/tmp` 下的隔离克隆） | **exit 0**，137 段；67 个门禁脚本全部可达；74 个自测脚本（70 个接在 build 链上）；线上核查自测的**注入矩阵 27 档全部按预期触发** | 绿 |
+| 依赖漏洞 | **命令实跑** `npm run check:dep-audit`（registry 写死官方源） | 依赖树 130 个包，**漏洞统计全 0**（info/low/moderate/high/critical 皆 0）⇒ exit 0 | 绿 |
+| ⚠️ 直接手打 `npm audit` 会**假红** | **命令实跑** | 本机 registry 是 `registry.npmmirror.com`，该镜像**不实现 advisories 接口** ⇒ 报 `[NOT_IMPLEMENTED]` | **不是缺陷**：仓内门禁 DA1 已写死官方源（`check-dep-audit.cjs` 的 `OFFICIAL_REGISTRY`），手打那条命令不具代表性 |
+| 产物洁净度 | **命令实跑** `check:artifact-hygiene`（build 链内） | **扫到 38 个产物文件**（构成：HTML 9 ＋ JS 文件 9 ＋ 其他 20）；**另按「JS 单元」计 30 处**（＝ 9 个外链 JS 文件 ＋ 21 段内联脚本，与上面的文件计数是**两个不同口径**，不可相加）；**本机绝对路径 0 处、调试语句 0 处** | 绿 |
+| 外链 `rel="noopener noreferrer"` | **命令实跑**（扫 `_site/` 全部 9 个 HTML，**跨行标签一并计入**） | `_site/` 里共 **216** 个 `<a>`，其中指向 http(s) 的 **98** 个：**84** 个带 `target="_blank"`，这 84 个**全部**带 `rel="noopener noreferrer"`（缺 **0** 个）；另 **14** 个**不带** `target="_blank"`（同页打开），其中 5 个没写 `rel="noopener"` ⇒ 对同页链接 `noopener` **不适用**（`rel="noopener"` 只在开新标签页时防 `window.opener` 劫持）。**84 + 14 = 98** | 绿（另有 `check:target-blank-rel` 门禁在 build 链上） |
+| 线上产物 ↔ 已部署提交的产物 | **命令实跑**（`git clone` 检出 `origin/main`（= `22add56`，实测 `origin/main` 与该 SHA 同一个 commit），在隔离目录 `npm run build`，再逐个字节 `diff` 线上与该产物） | 首页 / 404 / about / blog / 列表页 / 三篇博客详情页 / 论文页 / 组件 CSS **全部逐字节相同**；线上 `/favicon.ico` 返回 404，而 `22add56` 的产物里**同样没有** `favicon.ico`（它是后来某个未 push 的提交才加的）⇒ **线上内容本身没有损坏** | 绿 |
+| 注入面 | **命令实跑**（`src/` 全树） | `src/` 下未转义插值 **0** 处；`innerHTML` / `eval(` / `document.write` / `new Function` 在 `src/assets/` **1** 处命中 —— 是 `annotations.js` 里一句**说明「全仓零处使用」**的注释本身 | 绿 |
+| 产物里的 `http://` 外链 | **命令实跑**（扫 `_site/`） | 可点外链里 **0** 个 `http://`（`sitemap.njk` 的 `xmlns="http://www.sitemaps.org/…"` 是 XML 命名空间、不是链接；`site.js` 的 `capsule.licenseUrl` 是 `http://www.apache.org/…`，**取自 DataCite 登记原文**且只出现在 JSON-LD 的 `license` 字段里、不渲染成可点链接） | 非缺陷 |
+| CI 权限 | **静态读** `.github/workflows/deploy.yml` | workflow 级 `permissions: contents: read`；`build` job 只有 `contents: read` + `pages: read`；**只有 `deploy` job** 有 `pages: write` + `id-token: write` | 绿 |
+| CI action 版本钉法 | **静态读**（同上） | 6 个 action **全部 pin 到 commit SHA**（非可移动的 tag） | 绿 |
+| CI 取包源 | **静态读**（workflow + 根 `.npmrc`） | `NPM_CONFIG_REGISTRY=https://registry.npmjs.org` + `replace-registry-host=always`；根 `.npmrc` 的 `ignore-scripts=true`（安装期脚本一律不执行） | 绿 |
+| 凭据不发布门禁 | **命令实跑** `check:secrets`（build 链内） | 源码面 331 个文件、产物面 30 个文件、12 条规则 ⇒ 未发现高置信度形态的凭据 | 绿 |
+
+### C. 本轮**识别到**的一处真实缺口（**登记为待修，本轮不修**）
+
+**缺口**：站内声明了 **4 个** DOI 字符串，门禁覆盖 **3 个**
+（论文 DOI、数据集 DOI、数据集的**概念 DOI**），**唯独胶囊那个不在覆盖里**。
+
+`site.js` 里三条成果各有自己的登记事实字段，且都**抄自权威登记记录**：
+
+| 成果 | 声明位置 | 登记事实字段 | 是否被权威门禁核 |
+|---|---|---|---|
+| 论文 | `publications[].*` | 25 个（题名/刊名/卷/期/文章号/出版方/两个 ISSN/日期/作者+ORCID/…） | ✅ CA1–CA10 |
+| 数据集 | `publications[].software.*` | 8 个（类型/版本/登记题名/概念 DOI/许可证/许可证 URL/…） | ✅ CA1–CA10 |
+| **胶囊** | `publications[].capsule.*` | **13 个**（label/doi/url/resourceType/dataciteType/version/publisher/license/licenseUrl/引用题名/引用年份/引用作者/引用版本） | ❌ **零** |
+
+**两条都漏**（逐条核实过，不是推测）：
+
+1. `scripts/check-citation-authority.cjs` 的 `collectSiteClaims()`（L186–241）只收集
+   **论文**（`kind: "article"`）与**数据集**（`kind: "dataset"`）两类 claim；
+   `pub.capsule` **整块没进 claim 清单** ⇒ CA1 那道「站内声明的 DOI 在权威快照里
+   必须有对应记录 ⇒ 判红」的判据，**对胶囊这条根本不生效**。
+2. 快照 `scripts/citation-authority.json` 里确实只有 **2 条**记录
+   （`crossref:10.1029/2026jd046836` ＋ `datacite:10.5281/zenodo.18041880`），
+   **没有胶囊那条** ⇒ CA1 的**双向**覆盖度里「快照有孤儿记录」那一半也看不见它。
+
+⇒ 胶囊那 13 个字段**至今没有任何一道门禁对着 DataCite 核过** —— 它们只是
+**抄过一次**（抄写时的注释写着「取自
+`https://api.datacite.org/dois/10.24433/CO.6720035.v1`」）。
+改错一个字符、抄错一个版本号，没有任何门禁会红。
+
+**这一族的形状正是 D142 的形状**：那些事实本来就有出处，只是没人核。
+D142 把**论文 + 数据集**接进了权威对账，**胶囊被落在外面**。
+
+⚠️ **本轮为什么不修**：刹车中（ahead 28 ≥ 15）⇒ 本轮只做体检与核查。
+而修它要**新增门禁代码 + 重新生成权威快照**（快照是「外部事实的副本」，
+改动会出现在 diff 里需要人过目）—— 属**新功能**，正是刹车要挡的。
+⇒ 本轮处置：**登记为 D146（待修）**，把修法与验收条件写清楚，
+留给刹车解除后那一轮落地。
+⚠️ **本轮改了哪两个文件（别被上面「不改代码」误导）**：本轮**只改文档** —— `docs/DEFECT-BACKLOG.md`（新增 D146 这一行）与本文件（新增这一节）；**产品代码、`site.js`、CI、门禁脚本、`.bib` 一个字未改**。
+
+**D146 的修法与验收条件**（写在这里，是为了让下一轮不必重新推演）：
+
+- **修法**：给 `collectSiteClaims()` 加第三类 claim（`kind: "capsule"`），
+  把胶囊的**登记口径**字段接进同一条权威对账；快照新增
+  `datacite:10.24433/co.6720035.v1` 一条记录（由
+  `npm run check:citation-authority-refresh` 生成）。
+  **注意一个已实测的坑**：胶囊在 `site.js` 里**没有** `registeredTitle` 字段
+  ——它的 `citeTitle` **逐字等于** DataCite 的登记题名（实测相等），
+  所以胶囊**不存在**数据集那种「引用题名 ≠ 登记题名」的双口径问题。
+  ⇒ 修法必须**分别对待胶囊与数据集这两类非论文成果声明**：
+  · **胶囊**（`kind: "capsule"`）：登记口径 = `doi`/`url`/`dataciteType`/`version`/
+    `publisher`/`license`/`licenseUrl`，**外加 `citeTitle`**（因它与登记题名逐字相同，
+    比它不违反任何口径）⇒ 改 `citeTitle` 应当判红；
+  · **数据集**（`kind: "dataset"`）：**只**比 `registeredTitle`（登记题名），
+    **不**拿 `citeTitle` 去比（那正是已登记的「双标题」设计 —— 详见 §D）。
+- **验收条件**：
+  1. `node scripts/check-citation-authority.cjs` exit 0，且打印的核对面数
+     **从「1 条论文声明、1 条数据集声明」变成「1 + 1 + 1 条」**；
+  2. `scripts/citation-authority.json` 里有 **3 条**记录（新增
+     `datacite:10.24433/co.6720035.v1`）；
+  3. **注入矩阵自证**：改胶囊的版本号 / 出版方 / 许可证 URL / 登记类型 /
+     `citeTitle`，**逐条判红且红因指向胶囊**；把胶囊从快照里删掉 ⇒ 判红；
+     把 `collectSiteClaims()` 里胶囊那段摘掉 ⇒ 判红
+     （**证明这条判据真的在跑**，不是空跑）；
+  4. `npm run build` exit 0。
+
+### D. 首次用 ARIS 双盲核对，把 `.bib` 三条条目逐字段对了一遍权威记录
+
+> 这是**新增的一层外部核对**：仓内门禁核的是「**站内 vs 权威快照**」
+> （快照是 2026-11-23 抄的外部副本）；ARIS `citation-crosscheck` 核的是
+> 「**站内 `.bib` vs 现场重新抓回来的权威记录**」—— 两层的**权威侧来源不同**
+> （快照 vs 实时 API），所以它们**互为交叉核对**，任一层错了另一层会叫。
+
+**执行方式**（严格按 ARIS `citation-crosscheck` 技能的三片 + 确定性门禁）：
+
+- 引用集 = `.bib` 全部 3 条（`src/publications.bib.njk` 渲染出的产物）；
+  逐条登记 `dedup_key`（01/02/03）+ 题名哈希，生成覆盖度清单；
+- **A 片**（只读仓内）：从 `.bib` 逐字摘出 3 条；
+- **B 片**（只读网、**对 `.bib` 完全盲**）：只拿「题名 + 第一作者」去重新抓
+  权威记录，每条记 `sources_tried`（Crossref / DataCite / Zenodo API /
+  Code Ocean / DOI 内容协商 / 普通网页）；
+- **C 片**（读写两边的 JSON）：只出**逐字段差**（same / differs / absent），
+  **不出判决**；
+- **确定性门禁** `cx_verify.py`（**它自己从 A/B 重算差值**，C 只提供建议性
+  flags ⇒ C 若漏报差异或伪造 `blind:true` 都拿不到 MATCH）：先跑
+  `--selftest`（**121/121 通过**），再跑三片联合门禁。
+
+**门禁结论**：3 条**全部 ESCALATE**（`MATCH=0 MINOR=0 ESCALATE=3`）——
+按技能规定，ESCALATE **必须由主代理自己完成一手取证**才能判决
+（门禁从不发 MISMATCH）。
+
+⚠️ **一处必须先说清的门禁行为（否则下轮会读错结论）**：`cx_verify.py` 的
+`classify()` 在**见到任何 flag 就先短路返回**（脚本 L762–763：`if flags: return 'ESCALATE', 'flags: …'`），
+**flags 存在时它的逐字段差值根本没跑** ⇒ 门禁 JSON 里 `fields` 是**空的 `{}`**，
+`reason` 只剩 flag 名。⇒ 「门禁只报了 `author_set_differs`」**不等于**
+「只有作者这一项不同」。
+
+**因此本轮把 C 片的建议性 flag 剥掉再跑一遍门禁**（同一份 A/B，只去掉 C 的
+flags ⇒ 迫使门禁走它自己的重算路径），才看到**真正的字段级差值**：
+
+| # | 剥 flag 后的门禁重算结果 | 一手取证 | 判决 |
+|---|---|---|---|
+| 01 | `secondary field differs: issn,month,url` | Crossref `10.1029/2026JD046836` 一手记录：题名、7 位作者**顺序完全一致**、刊名、卷 131、期 11、文章号 `e2026JD046836`、出版方 AGU、日期 2026-06-01 全部对得上。三处次要差异逐条核实：① `issn` 站内写 `2169-897X`（**印刷版**）、Crossref 同时给 `2169-8996`（电子版）—— 站内 `site.js` 本就把两个 ISSN 分开声明（`issn.print` / `issn.electronic`），`.bib` 取印刷版，与权威快照里 `issnPrint` 字段一致；② `month` 站内 `jun`、权威 `June` —— **月份缩写形式**，非事实差异；③ `url` 站内是出版商落地页、权威是 `doi.org` 解析器 —— **同一个 DOI 的两种 URL 写法**。⇒ 三处都不是实质差异 | **MATCH** |
+| 02 | `identifying field differs: doi,url,authors` | **B 片抓到的与站内所引的不是同一条版本记录**：B 片按题名「Thunderstorms stage identification」抓到的是 **v1.0（`10.5281/zenodo.16662144`）**，而站内 `.bib` 指向 **v2.0（`10.5281/zenodo.18041880`）** —— **DOI 与 URL 的差就是这么来的**（不是抄错，是两条不同版本记录）。DataCite 实拉两版：v2.0 的登记题名是**论文标题**、`publicationYear` **2026**、creator = `familyName "Lyu"` / `givenName "yihang"`；「Thunderstorms stage identification」是 **v1.0** 的题名、year 2025、creator 的 `familyName` 被写成「姓被拆成两个碎片 + 名首字母」的畸形单串。**论文自己的参考文献表**（Crossref `reference[29]`，实拉原文）写的是「Lyu Y.(2025). Thunderstorms stage identification[Software]. Zenodo. https://doi.org/10.5281/zenodo.18041880」⇒ **题名 / 年份 / 出版方 / DOI 四项与论文参考文献表逐字一致**（作者写法与 `[Software]` 类型标记两处不同：`.bib` 用的是规范的「姓, 名」两段式与 `@dataset`）—— 这正是仓库**有意登记**的「引用口径」设计（`citeTitle` vs `registeredTitle` 那一族，已登记在 **L21617**「有意为之且已登记 ⇒ 不碰」）。**作者这一项**：站内「姓, 名」两段式与 **v2.0** 权威记录的 `familyName "Lyu"` / `givenName "yihang"` **一致** ⇒ **站内是对的**；差异只来自 B 片所抓那条 v1.0 记录自身的畸形字段 | **MATCH**（题名/年份/出版方/DOI 与论文参考文献表逐字一致；作者与 **v2.0** 权威记录一致。**注意**：站内条目**不是**与 v2.0 的**登记题名/登记年份**一致（那两项按设计沿用论文口径）⇒ 这属于**已登记的口径差异**，不是缺陷） |
+| 03 | `secondary field absent on one side: license,note,venue` | DataCite `10.24433/CO.6720035.v1` 一手记录：题名**逐字一致**（连字符都是 ASCII）、出版方 Code Ocean、版本 1.0、登记类型 Software、publicationYear 2026（与 `.bib` 的 year 一致）、URL 一致、DOI 一致（大小写不同，DOI 本身大小写不敏感）。三处门禁记的 `absent` 逐条核实：① `license` —— 权威侧**有**（`apache-2.0`）、站内 `.bib` **也写了** `Apache-2.0`，但 **B 片的 BibTeX 把许可证放进了 `note` 而不是 `license` 字段** ⇒ 该字段在 B 侧真的缺席（**单边**）；② `note` —— 反之：站内 `.bib` 没有 `note` 字段，B 侧有 ⇒ **单边**缺席；③ `venue` —— **双方都真的没有**（`@software` 记录没有刊名；门禁的字段映射只把 `journal`/`booktitle`/`venue` 归到 `venue`，`publisher` 归到 `publisher`，而两侧都只有 `publisher`）⇒ 门禁的 `venue_class()` 对两侧都返回 `None`，于是它落进「任一侧为 None ⇒ 记 `absent`」那一条 —— **门禁的红因措辞是「absent on one side」（单边），而这一处实际是双边都缺**（措辞与实情不同源，但结论不受影响：该字段对 `@software` 记录本就不适用）。creator 在该记录里**只存 `name` 一个字符串**（「Yihang Lyu」，没拆 given/family）⇒ 站内「姓, 名」两段式是**同一人的 BibTeX 写法**，不是不同的人。Code Ocean 的 `/api` 403 已被 DataCite 一手记录覆盖 | **MATCH** |
+
+⇒ **三条全部 MATCH，没有一条需要改 `.bib`**（ARIS 技能 Step 5 的 `.bib` 改写
+**本轮不执行**：三条都没判 MISMATCH，且 `.bib` 改写本来就不在本任务授权内）。
+
+**⚠️ 一条必须说清的诚实边界**：本轮这三句里的 `MATCH`，其含义是
+「**经一手权威记录逐字段核对、按本仓已登记的口径判定后确认无需改 `.bib`**」，
+**不是**「已对着出版商原始页逐字核过」，也**不等于**
+「站内条目与该 DOI 的登记记录**全字段**逐字相同」——
+02 那条的题名/年份**按设计**与 v2.0 的登记题名/登记年份不同（沿用论文口径）。
+本轮的 MATCH 是靠**主代理一手拉 Crossref / DataCite API** 得到的
+（比技能规定的最低要求「两片互不看见」更强一档：门禁自己重算差值、主代理又独立取了一手），
+但**仍然不是**「在出版商官网页面上人工读过一遍」。
+
+**⚠️ 另一条关于「门禁结论」本身的诚实边界**：本轮那三个
+`MATCH` 是**主代理的判决**，不是门禁签发的 —— 门禁的原始输出是
+**3 条 ESCALATE**（且因 flag 短路，字段级差值是空 `{}`）。
+剥掉 C 的建议性 flag 后重跑，门禁给出的仍是 3 条 ESCALATE，
+只是**理由从 flag 名换成了字段级差值**（上表第二列）⇒
+**门禁在任何配置下都没有签发过 MATCH/MINOR**，MATCH 全部来自主代理的一手取证。
+这条差别对下轮读结论很重要。
+
+### E. 一条**不代拍**的发现：数据胶囊的许可证 URL 是 `http://`
+
+`site.js` 的 `capsule.licenseUrl` 是 `http://www.apache.org/licenses/LICENSE-2.0`。
+**这与 DataCite 登记的 `rightsUri` 逐字相同**（DataCite 自己给的就是 `http://`），
+所以站内**没有抄错**。但它在 JSON-LD 里以 `license` 字段出现
+⇒ 搜索引擎/爬虫按 `http` 取这个许可证链接，会经过一次明文跳转。
+
+这属于**口径取舍**（跟着登记走 vs 自己升级成 `https://`），**本轮不代拍**。
+
+### F. 本轮**没有**做的事（**避免下轮重复查**）
+
+- ❌ **没有** push（**严禁**：本任务只做本地提交；线上部署由本人定）。
+- ❌ **没有**任何**产品代码**改动（`src/`、门禁脚本、CI、`.bib` 一字未改）；
+  本轮**只动了两个文档文件**：`docs/DEFECT-BACKLOG.md`（新增 D146）与本文件（新增本节）
+  —— 刹车中，且 D146 的修法属新功能，见 §C 末）。
+- ❌ **没有**改 `docs/DEFECT-BACKLOG.md` 里 7 条**待修**项的任何一条
+  （D5 / D9 / D10 / D26 / D32 / D57 / D138 —— 每一条都明写着
+  「修法方向属本人拍板 / 本条不代拍」⇒ 本轮**一条也不代拍**）。
+- ❌ **没有**动中央「待决策」台账里已开的 **待拍板 7 / 56–68**。
+- ❌ **没有**给胶囊那 13 个字段**另开**一条「引用口径」的待决策
+  —— 那一族（`citeTitle` vs `registeredTitle`）在 **L21617** 已登记为
+  「有意为之且已登记 ⇒ 不碰」，本轮只是把 **`.bib` 里对应胶囊条目的外部双盲核对**
+  补上了（见 §D 03）；**`site.js` 那 13 个字段的仓内权威对账仍待修**，见 D146。
+- ❌ **没有**动 `docs/IMPROVEMENT-LOG.md` 里的任何历史节、
+  **没有**动中央台账的既有条目（本节是**追加**的新节）。
+
+### G. 待本人介入
+
+- ⚠️ **本轮未 push、也没有新 commit** ⇒ 未 push 笔数以
+  `git rev-list --count origin/main..HEAD` 为准 —— 任何写死总数的句子都会被
+  后续提交改掉 ⇒ **只认命令**（本轮实测 **28**）。
+- **本轮识别到的待修项**：**D146**（胶囊的登记事实无权威对账 —— 现象、
+  为什么两条判据都漏、修法与验收条件见 §C；**本轮只登记，未修**）。
+- **建议（本轮不代拍）**：
+  1. **是否 push**：线上跑的那一版，实测其产物与**已部署提交** `22add56`
+     构建出的产物**逐字节相同**（查法见 §B「线上产物 ↔ 已部署提交的产物」一行）
+     ⇒ **线上内容本身没有损坏**；线上落后的只是
+     **未 push 的本地提交**（= 部署滞后，不是站点坏了）。push 的时机由本人定
+     （**本轮绝不代 push**）。
+  2. **D146 的修法方向**（§C 已把修法与验收条件写全）：是否在刹车解除后
+     把它作为下一轮落地项 —— 修法本身是机械的（给 `collectSiteClaims()` 加第三类
+     claim + 刷新权威快照），但**刷新快照会改「外部事实的副本」**，按本仓既有
+     规矩那一步的 diff 需要本人过目 ⇒ **本轮不代拍**。
+  3. **数据胶囊的许可证 URL 走 `http://`**（§E）—— 跟登记走还是自己升 `https://`？
+  4. **D138 的候选措辞与位置**（仍等本人一句「照这个改」，措辞见 2026-11-17 那节）。
