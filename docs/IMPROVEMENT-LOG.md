@@ -36285,3 +36285,184 @@ flags ⇒ 迫使门禁走它自己的重算路径），才看到**真正的字�
      规矩那一步的 diff 需要本人过目 ⇒ **本轮不代拍**。
   3. **数据胶囊的许可证 URL 走 `http://`**（§E）—— 跟登记走还是自己升 `https://`？
   4. **D138 的候选措辞与位置**（仍等本人一句「照这个改」，措辞见 2026-11-17 那节）。
+
+---
+
+## 2026-12-01 · 巡检轮次：**积压刹车中修掉一处真实 CVE**（`ws` 8.21.3 → 8.23.1，CVE-2026-140009）＋ 顺带实测到「dev server 绑在**全部网卡**、不是 `localhost`」
+
+### A. 本轮定位（**先说清本轮做了什么、没做什么**）
+
+**积压刹车中**（本地 ahead **29** ≥ 15 阈值）⇒ 按刹车规则，本轮**不做新功能**：
+不新增门禁、不新增判据、不改 `site.js`、不碰 CI、不碰 `.bib`、不新增依赖声明。
+
+但本轮**落地了一处修复**，它落在刹车规则的例外里（「真实高危缺陷」），理由逐条摆在这里，
+好让本人自己判断这条边界画得对不对：
+
+1. 它**不是新代码、不是新机制、不是新依赖声明** —— 只是 `package-lock.json` 里一个
+   **既有传递依赖**（`ws`）的补丁版本升级，**整个 diff 3 行**；
+2. 仓库**自己的**联网审计门禁 `npm run check:dep-audit`（判据 DA1）**当场判红** ——
+   修的是「一道常驻红」，不是「补一个功能」；
+3. 公告等级是 **high**，且**可达性已实测**（不是只凭公告等级推演，见 §C）；
+4. 修法**没有往仓里加任何新东西**：不新增依赖声明、不改 `package.json`、不改门禁代码、
+   不加新机制。
+
+本轮**改动的文件只有三个**：`package-lock.json`、`docs/IMPROVEMENT-LOG.md`（本文件）、
+`docs/DEFECT-BACKLOG.md`（新增 D147 一行）。
+
+### B. 只读体检结论（逐条实测，**命令跑过的与静态读文件看的分开标注**）
+
+| 项 | 怎么查的 | 实测 | 结论 |
+|---|---|---|---|
+| 隔离克隆整链 `npm run build` | **命令实跑**（`/tmp` 下的隔离克隆） | **exit 0**；**137 段** npm 脚本链；**67 个**门禁脚本全部从 `npm run build` 可达（豁免 `check-live-site.cjs` / `check:dep-audit`）；**74 个**自测脚本（**70 个**接在 build 链上、4 个登记在 EXEMPT_SELFTEST）；注入矩阵 **36 / 27 / 33 / 11 / 23 / 13** 等各组全部按预期触发 | 绿 |
+| ⚠️ **依赖漏洞审计（联网，registry 写死官方源）** | **命令实跑** `npm run check:dep-audit` | **修前**：漏洞统计 `high=1` ⇒ **DA1 判红**，红因点名 `ws`（受影响区间 8.0.0 - 8.22.2）⇒ exit 1；**修后**：漏洞统计**全 0**（info/low/moderate/high/critical 皆 0）⇒ 「依赖树里没有 high / critical 级别的已知漏洞」⇒ exit 0 | **红 → 绿**（详见 §C） |
+| 依赖树里 `ws` 的位置 | **静态读**（`package-lock.json`） | **修前** `ws@8.21.3`（**修后**为 `8.23.1`，见上一行），条目带 `"dev": true`；由 `@11ty/eleventy-dev-server@2.0.8` **传递**引入（它自己声明 `"ws": "^8.18.1"`）⇒ **不是直接依赖**；「不在发布产物里」的依据见**下一行**（那是 `_site/` 面的核查，不是锁文件能证明的） | — |
+| 仓内门禁走不走 `ws` 这条代码路径 | **静态读**（全仓 grep ＋ 读 `scripts/check-overflow.cjs`）＋ **命令实跑**（`node -v` ⇒ 本机 **v26.12.1**；`node -e "typeof WebSocket"` ⇒ **function** ⇒ 那是 **Node 内置的全局 `WebSocket`**，不是 `ws` 包；CI 侧用 Node 22，其全局 WebSocket 自 22.0 起免旗标） | 全仓 `scripts/` 里唯一用到 WebSocket 的是 `scripts/check-overflow.cjs` 的 `new WebSocket(...)` ⇒ 仓内**没有一道门禁**经过 `ws` 的代码路径 | 绿 |
+| 产物里有没有 `ws` | **静态读**（`_site/` 全树） | `_site/` 里**没有** `ws`（它 dev-only；且 CI 的 build 链跑的是 `eleventy` 而**不是** `eleventy --serve`）⇒ **线上站点与这条 CVE 无关** | 绿 |
+| 产物洁净度 | **命令实跑**（链内 `check:artifact-hygiene`） | 扫到 **38 个**产物文件（HTML **9** 个；JavaScript 单元 **30** 个 ＝ 9 个外链文件 ＋ 21 段内联脚本）；**本机绝对路径 0 处、调试语句 0 处** | 绿 |
+| 外链 `rel="noopener noreferrer"` | **命令实跑**（链内 `check:target-blank-rel`） | `src/` 下 **22** 个 .njk 模板里 **45** 处、产物 **9** 个页面共 **86** 处会开新上下文的链接，**全部**带 `rel`（noopener ＋ noreferrer） | 绿 |
+| 注入面 | **命令实跑**（链内） | 产物 **28** 个文本文件里没有可执行 URL；9 个站点 JS 与 10 个 HTML/SVG 里没有把字符串当 HTML 解析；外链白名单只放行 http/https（**20** 条输入逐条核对） | 绿 |
+| 凭据不发布 | **命令实跑**（链内 `check:secrets`） | 源码面 **331** 个文件、产物面 **30** 个文件、**12** 条规则 ⇒ 未发现高置信度形态的凭据 | 绿 |
+| CI 权限 | **静态读** `.github/workflows/deploy.yml` | workflow 级 `permissions: contents: read`；`build` job 只有 `contents: read` ＋ `pages: read`；**只有 `deploy` job** 有 `pages: write` ＋ `id-token: write` | 绿 |
+| CI action 版本钉法 | **静态读**（同上） | **6 个** action **全部 pin 到 commit SHA**（非可移动的 tag） | 绿 |
+| CI 取包源 / 安装期脚本 | **静态读**（workflow ＋ 根 `.npmrc`） | `NPM_CONFIG_REGISTRY=https://registry.npmjs.org` ＋ `replace-registry-host=always`；根 `.npmrc` 的 `ignore-scripts=true`（安装期脚本一律不执行） | 绿 |
+| ⚠️ 手打 `npm audit` 会**假红** | **命令实跑** | 本机 registry 是 `registry.npmmirror.com`，该镜像**不实现 advisories 接口** ⇒ 报 `[NOT_IMPLEMENTED]` | **不是缺陷**：仓内门禁 DA1 已写死官方源（`check-dep-audit.cjs` 的 `OFFICIAL_REGISTRY`），手打那条命令不具代表性 |
+
+### C. 本轮的真实缺陷：`ws` 的 CVE-2026-140009（**已修**）
+
+**公告**：CVE-2026-140009 / GHSA-37g9-w4hg-h9qr，**severity = high**
+（`ws: Memory exhaustion DoS via unbounded automatic pong responses`）。
+官方受影响区间与修复版本（**命令实跑** `curl https://api.github.com/advisories/GHSA-37g9-w4hg-h9qr`）：
+`>= 8.0.0, < 8.23.0` ⇒ **修复版本 8.23.0**；本仓锁的是 **8.21.3** ⇒ **落在受影响区间内**。
+
+**仓库自己的门禁怎么发现的**：`npm run check:dep-audit`（判据 DA1，registry 写死官方源）
+⇒ 红因点名 `ws`、severity=high、可修=true。**这不是假绿**：修前红、修后绿，两侧都实测过。
+
+**可达性是实测的，不是推演的**（这一段是本轮唯一一处需要「自己动手量」才能下的结论）：
+
+| 一步 | 怎么查的 | 实测 |
+|---|---|---|
+| 哪来的 | **静态读** `node_modules/@11ty/eleventy-dev-server/server.js` | 第 6 行 `const WebSocket = require("ws")`；第 835 行 `new WebSocketServer(options)`，其 `options.server = this.server` ⇒ **WS 端点与站点同一个 HTTP server** |
+| 绑在哪儿 | **命令实跑**（起 `npm run serve`，`lsof -nP -iTCP:8080 -sTCP:LISTEN`）＋ **静态读**（`server.js` 的 `_serverListen`） | **命令实跑**：`node … TCP *:8080 (LISTEN)`；`netstat` 同样显示 `tcp46 *.8080 *.* LISTEN` ⇒ **实测就是全部网卡**。**静态读**（解释这一结果）：源码头 `_serverListen` 只传了 `{ port }`、**没传 `host`** ⇒ Node 的默认是**全部网卡**，**不是** localhost |
+| 局域网能不能连上 | **命令实跑**（用仓内 `ws` 包起一个客户端，分别连回环与 LAN IP） | `ws://127.0.0.1:8080/` ⇒ **HANDSHAKE_OK**；`ws://<本机 LAN IP>:8080/`（本机 LAN 地址，逐轮会变，故不写死） ⇒ **HANDSHAKE_OK** ⇒ **同网段可达** |
+| 消息面是不是在喊「本地」 | **命令实跑**（启动横幅的实际输出）＋ **静态读**（`server.js` 的 `showAllHosts`） | **命令实跑**：横幅打印的是 `Server at http://localhost:8080/`。**静态读**（解释这一矛盾）：`showAllHosts: false` **只影响它打印哪些地址**，**不影响绑定地址** |
+
+**影响面（诚实边界，这是本条最容易被说过头的地方）**：
+① **线上站点零影响** —— `ws` 是 dev-only、不进 `_site/`、CI 跑的是 `eleventy` 而不是
+`eleventy --serve` ⇒ **这条 CVE 与 `github.lvyihang.xyz` 的任何一次访问都无关**；
+② 受影响的是**开发机**：只在开发者自己跑 `npm run serve`、且所在网络可被同网段访问时，
+才有第三方能连上那个 WS 端点并触发「无界自动 pong ⇒ 内存耗尽」；
+③ 仓内**没有一道门禁**经过 `ws` 的代码路径（见 §B）⇒ CI 的绿色**不能**用来证明这条安全。
+
+**修法（3 行 diff）**：`ws` 由 `@11ty/eleventy-dev-server` 以 `^8.18.1` 引入 ⇒ **8.23.1 落在那个范围内**
+⇒ **不需要改 `package.json`、不需要 `overrides`、不需要改门禁**，只把锁文件里那个条目的
+版本与 integrity 换掉即可：
+
+```
+-      "version": "8.21.3",
+-      "resolved": "https://registry.npmmirror.com/ws/-/ws-8.21.3.tgz",
+-      "integrity": "sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==",
++      "version": "8.23.1",
++      "resolved": "https://registry.npmmirror.com/ws/-/ws-8.23.1.tgz",
++      "integrity": "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==",
+```
+
+**为什么锁文件的 `resolved` 主机保持 `registry.npmmirror.com`**（本机用镜像源、CI 用
+`replace-registry-host=always` 换主机，内容一字不变，见 D106）：升版本时用**本机镜像源**
+执行（`npm update ws --package-lock-only`），镜像源上也有 **8.23.1**（**命令实跑**
+`npm view ws@8.23.1 version` ⇒ `8.23.1`）⇒ **锁文件里除 `ws` 那 3 行外，一个字节都没变**
+（**命令实跑** `git diff --stat package-lock.json` ⇒ `3 insertions(+), 3 deletions(-)`）。
+
+**验证（三条都实跑）**：
+① `npm ci` 后 `node -p "require('./node_modules/ws/package.json').version"` ⇒ **8.23.1**；
+② `npm run check:dep-audit` ⇒ **漏洞统计全 0** ⇒ exit 0；
+③ 改完锁文件**重跑整链** `npm run build` ⇒ **exit 0**（链内 67 道门禁全绿）。
+
+⚠️ **一条本轮**静态读源码确认**的结构性事实，值得写下来（但本轮不据此改代码）**：
+`scripts/check-deps.cjs` 的**下限表**（DEP1 / DEP2）**结构上覆盖不到传递依赖** ——
+**静态读**该文件源码：`declaredRange()` 只查 `dependencies` / `devDependencies` /
+`optionalDependencies`，而 DEP1/DEP2 的循环里 `if (range === null) continue;` ⇒
+**一个没在 `package.json` 里声明的包，下限表对它无能为力**（`ws` 正是这种）。
+⚠️ **本轮没有为此构造对照用例跑一遍**（那是新门禁代码、刹车期内不做）⇒ 这条是**读源码得出的
+结构性判断**，不是实测出来的运行结论。
+⚠️ 这**不等于**「修完就没守护了」：真正抓住这条 CVE 的是 **DA1**
+（联网审计，它看的是**整棵依赖树**），而 DA1 是**周期性手动**跑的
+（**不在 build 链、CI 里也没有任何地方调它** ⇒ 这一条**已经登记为「待拍板 60」**，
+本轮**不重复登记**）。⇒ 本条**不新建缺陷编号**：从源码上看，它对 `ws` 这一个包**没有实际后果**
+（`npm` 的解析永远取**满足范围的最新版** ⇒ 锁文件不会自己往回退；且真出现新公告时 DA1 会红）。
+
+### D. 顺带实测到的暴露面：dev server 绑在**全部网卡**，不是 `localhost`（**登记为 D147，本轮不修**）
+
+§C 的可达性实测顺手暴露了一件事，**它比那条 CVE 本身更值得留在案**：**这个仓的 dev server
+默认对整个局域网开放，而仓内与工具的措辞都让人以为它只在自己机器上**：
+
+- **仓内 README 的措辞**（**静态读**）：L61 写 `npm run serve    # http://localhost:8080（带热更新）`，
+  L71 写「`npm run serve` 是本地预览」，L82 的命令表写「本地 dev server（热更新）」，
+  L249 写「dev server 验证：… 开 `http://127.0.0.1:8080/`」；
+- **Eleventy 自己的启动横幅**（**命令实跑**）：`Server at http://localhost:8080/`；
+- **实际的监听地址**（**命令实跑**）：`TCP *:8080 (LISTEN)` ⇒ **全部网卡**，
+  且 **WS 端点可从 LAN IP 握手成功**（§C 第三步）。
+
+⇒ 「本地预览」这个说法**与事实不符**，而且这正是本仓反复修的那一族
+（**「以为做了 / 以为只在自己机器上」**：D143 的 favicon passthrough、D19 的设计文档、
+D90 的 `HOW_TO_RUN.md`）。
+
+⚠️ **能不能一条命令改掉？不能**（**命令实跑** ＋ **静态读**）：
+**命令实跑** ① `eleventy --help` 的选项清单里只有 `--serve` / `--port`，**没有 `--host`**；
+② 真的把 `--host` 递过去：`npx eleventy --serve --host=127.0.0.1 --port=8099` ⇒
+**Eleventy 自己的 CLI 当场拒绝**：「We don't know what '--host=127.0.0.1' is」，
+进程直接退出、**8099 上没有留下任何监听** ⇒ `--host` **连传给 dev server 的机会都没有**。
+**静态读**（`node_modules/@11ty/eleventy-dev-server/`）：`DEFAULT_OPTIONS` 里
+**根本没有 `host` 这个键**，其 `cmd.js` 用 minimist 只认 `dir` / `input` / `port`。
+⇒ **CLI 层面无路可走** ⇒ 要真正绑回环，只能自己起一层（wrapper / 补丁）⇒ **属新代码**。
+
+⇒ **本轮的处置**：**登记为 D147（待修）**，把修法与验收条件写全，**留待刹车解除后那一轮落地**，
+本轮**不代拍**。**诚实边界**：这条的**实际影响很低**（开发机、无凭据、线上站点零关系），
+它值得登记的理由是「**声明与事实不符**」这一族本身，而不是它的严重度。
+
+### E. 引文：**外部权威记录再核对一轮** ＋ `citation-crosscheck` 为什么本轮跳过
+
+**ARIS `openalex` 逐条核（3 条 `.bib` 条目，**命令实跑**，在 `/tmp` 空目录执行、只读 stdout、不落盘）**：
+
+| `.bib` 条目 | DOI | OpenAlex 返回 | 核对结论 |
+|---|---|---|---|
+| `Wu2026Insights`（论文） | `10.1029/2026JD046836` | 题名逐字一致、**7 位作者顺序一致**、年份 2026、刊名 "Journal of Geophysical Research Atmospheres" | **一致**（刊名差一个冒号：OpenAlex 规范化时去掉了，Crossref 登记全名带冒号；站内取的是**登记全名**） |
+| `lyu2025thunderstorms`（数据集） | `10.5281/zenodo.18041880` | 题名与作者一致、年份 2025 一致；**OpenAlex 返回的 DOI 是概念 DOI `10.5281/zenodo.16662143`**（站内**同时**声明了版本 DOI 与概念 DOI 两条） | **一致** |
+| `lyu2026insights`（胶囊） | `10.24433/CO.6720035.v1` | 题名逐字一致、作者一致、年份 2026、venue = Code Ocean | **一致**（⚠️ 但**它仍不在** `scripts/citation-authority.json` 里 ⇒ **D146 仍未修**，见 §F） |
+
+⚠️ **一条容易读错的地方**：数据集那条的 `.bib` 题名是 "Thunderstorms stage identification"，
+而登记题名是论文标题 —— 这是**站内刻意设计的双口径**（引用条目跟论文参考文献表逐字一致，
+页面另摆登记题名并说明差异），**不是不一致**（见 `src/_data/site.js` 里那段注释）。
+
+⚠️ **`citation-crosscheck` 本轮「识别但未执行」**：它要求
+「`publications.bib` 或 `scripts/citation-authority.json` 的**内容 hash 与上次审计记录不同**」
+—— 实测这两个文件**最后一次改动是 `ac0ea7b`，早于上一轮（2026-11-27）那次双盲核对的记录**
+⇒ **产物没变** ⇒ 按 ARIS 那些技能自带的 🔒「对不变产物按墙钟重跑裁决不产生新信号」的规矩，
+**本轮不跑**。**上一轮那次的结论仍然有效**（3 条条目逐字段 MATCH、无需改 `.bib`），
+本轮的 openalex 核对**独立地**再次确认了三条题名/作者/年份一致。
+
+**arXiv 那一路本轮不适用**：`.bib` 里**没有任何 arXiv 编号** ⇒ 没有一手 arXiv 记录可核。
+
+### F. 上一轮留下的 **D146 仍未修**（按上一轮定下的口径留着，本轮不代拍）
+
+D146（胶囊的 13 个登记事实字段**至今无人对着 DataCite 核过**）**本轮状态不变**：
+上一轮已把它定成「刹车解除后那一轮落地」，本轮刹车**没解除** ⇒ **不修**。
+本轮**顺带**做了一件对 D146 有用的事：openalex 的第三方记录**独立确认**了胶囊那条
+（题名 / 作者 / 年份 / venue 逐字一致）⇒ D146 要补的那层「外部权威记录」现在**多了一个旁证**，
+但**它不能替代 DataCite**（D146 的验收条件写的是**对着 DataCite 核**）⇒ D146 依然待修。
+
+### G. 待本人介入
+
+1. **积压刹车仍是开着的**（本地 ahead **29** ≥ 15）⇒ **线上跑的仍是 `22add56`**
+   （= 源仓 `origin/main`；Pages 部署由 push 到 main 触发 ⇒ 线上内容 = `22add56` 的产物）。
+   ⚠️ **这 29 个未推送提交里确实含站点内容改动**（**命令实跑**
+   `git diff --stat 22add56..HEAD -- src/ eleventy.config.js package.json` ⇒
+   **12 个文件、+249 / −17**；含 `src/about.njk`、3 个 layout、2 个 CSS、
+   **3 篇博客/论文 markdown**、**新增的 `src/favicon.ico`**）⇒ **站点是有待部署内容的**。
+   ⚠️ 线上**没坏**：上一轮实测过线上字节与 `22add56` 的产物逐字节相同 ⇒ 这是**部署滞后**，不是损坏。
+   ⇒ **建议优先处理 push**，不然每一轮巡检都在给一个越来越大的差异集做体检。
+2. **本轮这一处 CVE 修复要不要 push**（3 行锁文件 diff + 两份文档）—— 与第 1 条一起决定即可。
+3. **D147（dev server 暴露面）**：是「文档改成如实描述」还是「写一层 wrapper 真绑回环」，
+   属**取舍**（前者 0 新代码、后者要新代码）⇒ **本轮不代拍**。
+4. **D146**（胶囊对着 DataCite 核）—— 沿用上一轮定下的口径，**留待刹车解除后那一轮**。
+5. **待拍板 60**（依赖漏洞审计要不要进 CI 的定时任务）—— **本轮这条 CVE 正好说明它为什么值钱**：
+   这次是**周期性手动**跑审计才发现的 ⇒ 若它进了 CI，这类公告就能在**当天**被看见。
