@@ -36466,3 +36466,222 @@ D146（胶囊的 13 个登记事实字段**至今无人对着 DataCite 核过**�
 4. **D146**（胶囊对着 DataCite 核）—— 沿用上一轮定下的口径，**留待刹车解除后那一轮**。
 5. **待拍板 60**（依赖漏洞审计要不要进 CI 的定时任务）—— **本轮这条 CVE 正好说明它为什么值钱**：
    这次是**周期性手动**跑审计才发现的 ⇒ 若它进了 CI，这类公告就能在**当天**被看见。
+## 2026-12-03 · 巡检轮次：**积压刹车中的一次只读体检** ＋ 首次把「胶囊那 13 个登记事实」**对着 DataCite 逐字段核了一遍** —— 并核出两处**比法要挑明**的地方（其中一处是**字段同名不同义**的隐患）
+
+### A. 本轮定位（**先说清本轮做了什么、没做什么**）
+
+**积压刹车中**（本地 ahead **30** ≥ 15 阈值）⇒ 按刹车规则，本轮**不做新功能**：
+不新增门禁、不新增判据、不改 `site.js`、不碰 CI、不碰 `.bib`、不新增依赖声明、不改产品代码。
+
+本轮**只做两件事**，都是只读的：
+
+1. **隔离构建门禁 + 真实高危缺陷核查**（标准体检，照旧）；
+2. **把 D146 要求的「对着 DataCite 核」真做了一遍** —— D146 写的是「胶囊那 13 个登记事实字段
+   至今没有任何一道门禁对着 DataCite 核过」，本轮**取 DataCite 的实时记录，把那 13 个字段逐个核了**
+   （结果见 §D，含两处**比法要挑明**的地方）。
+
+⚠️ **本轮没有改任何产品代码、没有改任何门禁、没有改 `site.js`、没有碰 CI、没有碰 `.bib`**。
+本轮唯一落盘的是**两份文档**：`docs/IMPROVEMENT-LOG.md`（本文件）与
+`docs/DEFECT-BACKLOG.md`（D146 那一行的**状态格**补一段实测结论 —— **缺陷本身未修**）。
+
+### B. 只读体检结论（逐条实测，**命令跑过的与静态读文件看的分开标注**）
+
+| 项 | 怎么查的 | 实测 | 结论 |
+|---|---|---|---|
+| 隔离克隆整链 `npm run build` | **命令实跑**（`<PATH>` 下的隔离克隆；`git clone` 后把 `origin` 改回真远端，否则发布落点门禁 DP2 会因「origin 是本地路径」判红） | **exit 0**；**67 个**门禁脚本全部从 `npm run build` 可达（豁免 `check-live-site.cjs` / `check-dep-audit.cjs`）；**74 个**自测脚本（**70 个**接在 build 链上、4 个登记在 EXEMPT_SELFTEST）；注入矩阵 **8 / 8 / 33 / 27** 档全部按预期触发（LM / TX / HC / L 四族）；**2043** 处行首 ✓ | 绿 |
+| ⚠️ **依赖漏洞审计（联网，registry 写死官方源）** | **命令实跑** `npm run check:dep-audit`（该门禁 registry 写死 `https://registry.npmjs.org`） | 依赖树规模 `{prod: 1, dev: 130, optional: 1, peer: 0, peerOptional: 0, total: 130}`（**三类有重叠、不相加**：同一包可同时落在多个类别里 ⇒ 1+130+1 = 132 > total 130）；漏洞统计 **info / low / moderate / high / critical 全 0** ⇒「依赖树里没有 high / critical 级别的已知漏洞」⇒ exit 0 | 绿 |
+| 手打 `npm audit` 会**假红** | **命令实跑** | 本机 registry 是 `registry.npmmirror.com`，该镜像**不实现 advisories 接口** ⇒ 报 `[NOT_IMPLEMENTED] /-/npm/v1/security/* not implemented yet` | **不是缺陷**：仓内门禁 DA1 已写死官方源；手打那条命令不具代表性 |
+| 产物洁净度 | **命令实跑**（链内 `check:artifact-hygiene`） | 扫到 **38 个**产物文件（HTML **9** 个；JavaScript 单元 **30** 个 ＝ 9 个外链文件 ＋ 21 段内联脚本）；**本机绝对路径 0 处、调试语句 0 处** | 绿 |
+| 外链 `rel="noopener noreferrer"` | **命令实跑**（链内 `check:target-blank-rel`）＋**命令实跑**（产物面 grep） | 产物里 `target="_blank"` 共 **86** 处，**全部**带 `rel="noopener noreferrer"`（其中 **5** 处另带 `me`）；**缺 noopener 的 0 处** | 绿 |
+| 注入面 | **命令实跑**（链内） | 外链白名单只放行 http/https；产物里没有把字符串当 HTML 解析的可执行 URL | 绿 |
+| 凭据不发布 | **命令实跑**（链内 `check:secrets`） | 源码面 **331** 个文件、产物面 **30** 个文件、**12** 条规则 ⇒ 未发现高置信度形态的凭据（⚠️「未发现」**不等于**「没有凭据」：低熵 / 自定义格式 / 分片拼接的凭据不在覆盖内） | 绿 |
+| CI 权限 | **静态读** `.github/workflows/deploy.yml` | workflow 级 `permissions: contents: read`；`build` job 只有 `contents: read` ＋ `pages: read`；**只有 `deploy` job** 有 `pages: write` ＋ `id-token: write` | 绿 |
+| CI action 版本钉法 | **静态读**（同上） | **6 个** action **全部 pin 到 commit SHA**（非可移动的 tag） | 绿 |
+| CI 取包源 / 安装期脚本 | **静态读**（workflow ＋ 根 `.npmrc`） | `NPM_CONFIG_REGISTRY=https://registry.npmjs.org` ＋ `replace-registry-host=always`；根 `.npmrc` 的 `ignore-scripts=true` | 绿 |
+| CI 挂死兜底 | **静态读**（同上） | 三个 job 都有 `timeout-minutes`（build **45** / deploy **15** / verify-live **25**）；`concurrency.cancel-in-progress: false`（不杀在途部署） | 绿 |
+| ⚠️ **线上核查门禁（`check:live`）红** | **命令实跑** `node scripts/check-live-site.cjs`（对着**本地 HEAD 的产物**） | **exit 1**：L1 `/favicon.ico` 404；L8 **10** 个产物文件内容不一致 ＋「还有 **1** 个」；L9 线上部署的是 `22add56`、本地 HEAD 是 `21d1546` ⇒ **落后 30 个提交**（其中 `src/` 变了 **10** 个文件） | **红，但已实测为「积压」不是「缺陷」**（见 §C） |
+
+### C. 线上那几道红**是积压、不是损坏** —— 本轮把它**证成**了（不是断言）
+
+上两轮给的证据是「线上字节与 `22add56` 的产物逐字节相同」。本轮换了一个**更强**的证法
+（**同样都是命令实跑**）：
+
+1. 把**线上正在跑的那一版**（`22add56`）单独 checkout 到另一个隔离克隆、同样构建；
+2. 拿**那一版自己的产物**去跑同一道 `check-live-site.cjs`
+   ⇒ **exit 0**：**37 个产物路由全部 200**，canonical / og:url 的路径与本地一致且指向本次部署的
+   origin、og:image 与 JSON-LD 的站内口径一致、sitemap 与本地同一份且每条可达、JSON-LD 全部可解析、
+   feed 条目链接可达；L7 线上首页 HSTS `max-age=31556952`（≥ 1 年）、9 个返回 200 的 HTML 页面
+   content-type 全是 `text/html`。
+
+⇒ **线上跑的确实是 `22add56` 的产物，且它自己对着自己的产物是全绿的** ⇒ 那道门禁的红
+**全部来自「线上落后本地 30 个提交」**，不是站点损坏。
+
+⚠️ **L1 那个 `/favicon.ico` 404 也在这 30 个提交里**（**命令实跑**核实）：`src/favicon.ico`
+是 **未推送的** `ac0ea7b` 引入的（**只有** `src/assets/favicon.svg` 在 `22add56` 里）⇒
+**部署出去的那一版产物根目录根本没有 `favicon.ico`**，本地 HEAD 的产物有 ⇒ push 之后自愈。
+
+### D. 引文外部核对：把「胶囊那 13 个登记事实」**对着 DataCite 逐字段核了一遍**
+
+**本轮做了什么**：D146（2026-11-27 场次登记）要求「把胶囊的登记事实对着 DataCite 核」，
+本轮**取 DataCite 的实时记录**（`https://api.datacite.org/dois/10.24433%2FCO.6720035.v1`），
+再用**门禁自己的归一化口径**（`scripts/check-citation-authority.cjs` 里的 `normText` /
+`normLicense` / `normUrl`，逐字抄出来跑）把这 13 个字段逐个与 `src/_data/site.js` 的
+`publications[0].capsule` 对。
+
+**结果：13 个字段里 11 个与实时 DataCite 一致，2 个不是「不一致」而是「比法要挑明」。**
+
+| 站内字段 | 站内声明 | 实时 DataCite 对应值 | 结论 |
+|---|---|---|---|
+| `doi` | `10.24433/CO.6720035.v1` | `10.24433/co.6720035.v1` | **一致**（大小写差异，门禁 7755242 已改成大小写不敏感） |
+| `url` | `https://codeocean.com/capsule/5084350/tree/v1` | 同 | **一致** |
+| `resourceType` | `Capsule` | `types.resourceType` = `Capsule` | **一致**（**比的是 `types.resourceType`** —— 见 §D.2 的坑） |
+| `dataciteType` | `Software` | `types.resourceTypeGeneral` = `Software` | **一致** |
+| `version` | `1.0` | `1.0` | **一致** |
+| `publisher` | `Code Ocean` | `Code Ocean` | **一致** |
+| `license` | `Apache-2.0` | `rightsList[0].rightsIdentifier` = `apache-2.0` | **一致**（大小写差异，`normLicense` 归一后相等） |
+| `licenseUrl` | `http://www.apache.org/licenses/LICENSE-2.0` | `rightsList[0].rightsUri` = 同 | **一致** |
+| `citeTitle` | 论文题名 | `titles[0].title` = 同 | **一致**（逐字相等 ⇒ 胶囊**没有**数据集那种「引用题名 ≠ 登记题名」的双口径） |
+| `citeYear` | `2026` | `publicationYear` = `2026` | **一致** |
+| `citeVersion` | `1.0` | `version` = `1.0` | **一致** |
+| `citeAuthor` | `<NAME>`（引用体例「姓, 名」） | `creators[0].name` = `<NAME>`（登记体例「名 姓」） | **姓名形式差异，不是事实冲突**（见 §D.3） |
+| `label` | `Code Ocean capsule` | **无对应值** | **权威侧根本没有这个字段**（见 §D.3） |
+
+#### D.1 结论先说：**D146 那条验收条件写的字段清单是对的，本轮实测照它实现不会假红**
+
+D146 的验收条件写的是「胶囊（`kind: "capsule"`）比登记口径字段
+（**doi/url/dataciteType/version/publisher/license/licenseUrl**）**外加 `citeTitle`**」
+—— 这 8 个字段**本轮逐个实测，全部与实时 DataCite 一致**（上表里 `dataciteType` 那行即在其中）。
+⇒ **D146 照原文落地是绿的**。
+
+⚠️ 记录一条**容易读错**的地方（本轮自己差点读错）：站内的胶囊**声明了两个**类型字段
+——`resourceType: "Capsule"`（给人看的显示名）与 `dataciteType: "Software"`（登记原值），
+而**权威侧也恰好有两个** —— `types.resourceType` = `Capsule` 与 `types.resourceTypeGeneral` = `Software`
+⇒ **两个都有一一对应的权威字段**，只是**各自对应不同的那一个**。
+
+#### D.2 一处**字段同名不同义**的隐患（落地时必须按「语义」配对，不能按「名字」配对）
+
+**门禁现有的 `projectDatacite()` 只投影 `types.resourceTypeGeneral`，并把它命名为 `resourceType`**
+（**静态读**该函数确认）⇒ **投影里那个叫 `resourceType` 的字段，装的其实是 `resourceTypeGeneral`
+的值**（`"Software"`），而**站内的 `resourceType`（`"Capsule"`）在投影里没有任何对应字段**
+（`types.resourceType` **根本没被投影**）。
+
+⇒ 落地 D146 时的配对必须是**按语义**的：
+- 站内 `dataciteType`（`Software`）⇔ 权威 `types.resourceTypeGeneral`（`Software`）——**这一对就是
+  D146 验收条件里写的 `dataciteType`，照它写就是对的**；
+- 站内 `resourceType`（`Capsule`）⇔ 权威 `types.resourceType`（`Capsule`）——**这一对当前没有任何投影
+  字段可接** ⇒ 若要让 D146 那 13 个字段**全部**被核到，**须先给投影补一个字段**（例如另起一个
+  `registeredResourceType` 之类，**不能复用现有的 `resourceType` 这个名字** —— 复用会让同一个名字
+  在两类 claim 里装不同的权威字段）。
+
+⚠️ 若照**名字**配对（拿站内 `resourceType` 去比投影里那个也叫 `resourceType` 的字段），
+会得到 `"Capsule"` vs `"Software"` ⇒ **一道常驻假红，且红因指向两个完全正确的登记事实**
+⇒ 这正是本仓反复修的那一族「判据自己配错，怪数据」。**本轮把它记下来，是因为它是个
+「照名字配对就会踩」的坑，而不是说 D146 的验收条件写错了。**
+
+#### D.3 另外两处「比法要挑明」（都不是不一致）
+
+- **`citeAuthor` 不能逐字比**：DataCite 那条记录的 `creators[0]` **没有** `givenName` / `familyName`
+  拆分（**命令实跑**核实：`nameType: Personal`，`nameIdentifiers` 为空）⇒ **拿不到可逐字比的拆分**；
+  且**作者自己那两条 Zenodo 登记的姓名顺序互不相同**（v1.0 写 `<NAME>`、v2.0 写 `<NAME>`）
+  ⇒ 这是**权威侧两条记录之间的差异**，不是站内的问题。
+  ⇒ 将来那道门禁要判 `citeAuthor`，**只能按「去分隔符后集合相等」比**，**不能逐字比**。
+- **`label` 权威侧根本没有对应字段**：**命令实跑**把该记录的全部 48 个 DataCite 属性键列了一遍，
+  **没有任何一个属性的值是 `Code Ocean capsule`** ⇒ `label` 是**站内的显示名**，不是登记事实
+  ⇒ 它**不可核**（核它只能靠别的字段，例如 `publisher` = `Code Ocean`）。
+  ⇒ **D146 那句「13 个登记事实字段」其实多算了一个**：真正能被权威记录核的只有 **12** 个
+  （`label` 只能算站内显示名）。**这一条同时解释了为什么 D146 的验收条件那 8 个字段里本来就没有
+  `label`** —— 条件是对的，是**现象那一格的措辞**把它算进了「登记事实」。
+
+#### D.4 引文外部核对的其余几路（**命令实跑**）
+
+**ARIS `openalex` 逐条核**（3 个 `.bib` 条目，在 `<PATH>` 空目录执行、只读 stdout、不落盘）：
+
+| `.bib` 条目 | DOI | OpenAlex 返回 | 核对结论 |
+|---|---|---|---|
+| `Wu2026Insights`（论文） | `10.1029/2026JD046836` | 题名逐字一致、**7 位作者顺序一致**、年份 2026、刊名 "Journal of Geophysical Research Atmospheres" | **一致**（刊名差一个冒号：OpenAlex 规范化时去掉了，Crossref 登记全名带冒号；站内取的是**登记全名**） |
+| `lyu2025thunderstorms`（数据集） | `10.5281/zenodo.18041880` | 题名与作者一致、年份 2025 一致；**OpenAlex 返回的 DOI 是概念 DOI `10.5281/zenodo.16662143`**（站内**同时**声明了版本 DOI 与概念 DOI 两条） | **一致** |
+| `lyu2026insights`（胶囊） | `10.24433/CO.6720035.v1` | 题名逐字一致、作者一致、年份 2026、venue = Code Ocean | **一致** |
+
+**仓内门禁自己的一路**：`node scripts/check-citation-authority.cjs --online`
+⇒ **exit 0**，核了 **1** 条论文声明 ＋ **1** 条数据集声明、比对 **25** 个字段，权威侧**取自权威 API（本轮实时）**。
+
+**本轮另做了一件此前没做过的对照**：把仓内快照 `scripts/citation-authority.json`
+（`generated_at: 2026-11-23`）**重新抓一遍**（`npm run check:citation-authority-refresh`），
+再与原文件**逐字段 diff** ⇒ **只有两个时间戳字段（`generated_at` / `fetched_at`）变了**，
+**两条记录的 20 个权威字段逐字节相同** ⇒ **外部事实自 2026-11-23 起没有漂移**
+（⇒ 下轮不必重复核这 20 个字段，除非 `site.js` 或快照本身变了）。
+⚠️ 该命令会**改写**快照文件 ⇒ 本轮只在**隔离克隆**里跑，跑完**已把文件还原**，
+**仓内快照一个字节未动**（本轮**没有**提交它）。
+
+⚠️ **一条容易读错的地方**（与上一轮同一处，此处再记一次以免下轮重犯）：数据集那条的 `.bib` 题名是
+"Thunderstorms stage identification"，而登记题名是论文标题 —— 这是**站内刻意设计的双口径**
+（引用条目跟论文参考文献表逐字一致，页面另摆登记题名并说明差异），**不是不一致**。
+
+⚠️ **`citation-crosscheck` 本轮「识别但未执行」**：它要求
+「`publications.bib` 或 `scripts/citation-authority.json` 的**内容 hash 与上次审计记录不同**」
+—— 实测这两个文件（连同 `src/_data/site.js`）**自 `ac0ea7b` 之后一个字节都没变**
+⇒ **产物没变** ⇒ 按 ARIS 那些技能自带的 🔒「对不变产物按墙钟重跑裁决不产生新信号」的规矩，
+**本轮不跑**。
+
+**arXiv 那一路本轮不适用**：`.bib` 里**没有任何 arXiv 编号** ⇒ 没有一手 arXiv 记录可核。
+
+**本轮顺手核了站内散文里引用的两个第三方 DOI**（**命令实跑**，`doi.org` 内容协商取 CSL JSON ＋
+Crossref/DataCite 直查；这两条**不在** CA 门禁的视野内 —— 那道门禁只管站内自己声明的结构化字段）：
+
+- `10.5194/essd-17-3987-2025`（CHM_PRE 的数据集论文）：Crossref 登记题名/刊名
+  "Earth System Science Data" / **卷 17、期 8、页 3987-4004、2025** ⇒ 与站内散文写的
+  "Earth System Science Data 17(8), 3987-4004 (2025)" **逐字一致**；
+  DataCite 那条 Zenodo 记录（`10.5281/zenodo.14632156`）登记的 `version` 是 **`V2.1.1`**、
+  `creators` 三人（Hu Jinlong / Miao Chiyuan / Zhang Qi）**各自 affiliation 都是
+  "Beijing Normal University"** ⇒ 与站内 `extremePrecip.json` 的 `source.creators` /
+  `source.affiliation` 一致；该记录的描述里写明**日降水、0.1° 分辨率、1960–2025、mm/day**
+  ⇒ 与站内 `source.grid`（"0.1 degree, daily, mm/day, 1960-2025"）**逐项一致**。
+- `10.5281/zenodo.16662144`（数据集 **v1.0**，只出现在 `site.js` 的注释里）：DataCite 登记题名
+  "Thunderstorms stage identification"、年份 2025、`resourceTypeGeneral` = `Dataset`
+  ⇒ 与站内注释与 `.bib` 的引用口径**一致**；顺带实测到：**作者自己这两条 Zenodo 登记的
+  `creators[0].name` 顺序是不一样的**（v1.0 写 `<NAME>`、v2.0 写 `<NAME>`）
+  ⇒ 又一处「权威侧两条记录之间不一致」的实例（与 §D.3 同族）。
+
+### E. 本轮**没有**做的事（**避免下轮重复查**）
+
+- **没有**改任何产品代码 / 门禁代码 / `site.js` / CI / `.bib` / 依赖声明 ⇒ 刹车规则。
+- **没有**修 D146（§D 实测出的是**「比法」要挑明**，不是「门禁已经存在」）
+  ⇒ **D146 仍然待修**，修法与验收条件已按本轮实测**补注**（见 §F 与 backlog 里那一行）。
+- **没有**修 D147（dev server 暴露面）—— 与本轮无关，沿用上一轮定下的口径。
+- **没有**重跑 `citation-crosscheck`（产物未变 ⇒ 无新信号，理由见 §D.4）。
+- **没有**跑 `npm audit` 之外的联网动作；`openalex` / DataCite / Crossref / `doi.org` 全是
+  只读取用，未落盘、未下载 PDF。
+- **没有**在共享工作树里跑构建（全程只在 `<PATH>` 的隔离克隆里跑）；仓内 `_site/` **未被改写**
+  （实测其 mtime 仍是 2026-11-05，即上一次部署留下的那份）。
+
+### F. 本轮对 **D146** 的处置：**仍然待修**，但验收条件已被本轮实测**补注三处**
+
+**D146 的核心主张一个字都没变**：胶囊那 13 个登记事实字段**至今没有任何一道门禁对着 DataCite 核过**
+（门禁仍不收 `kind: "capsule"` 这一类 claim；快照里仍只有 **2** 条记录，没有胶囊那条）。
+
+本轮做的是**把那 13 个字段对着实时 DataCite 真核了一遍**（§D），据此给验收条件补了三处注：
+
+1. **原验收条件那 8 个字段（doi/url/**dataciteType**/version/publisher/license/licenseUrl ＋ `citeTitle`）
+   实测全部与实时 DataCite 一致** ⇒ **照它实现是绿的，不会假红**。
+2. **但配对必须按语义，不能按名字**（§D.2）：投影里那个叫 `resourceType` 的字段装的是
+   `types.resourceTypeGeneral` 的值 ⇒ 站内 `dataciteType` ⇔ `types.resourceTypeGeneral`、
+   站内 `resourceType` ⇔ `types.resourceType`；**后者当前无投影字段可接** ⇒ 若要让 13 个字段
+   **全部**被核到，**须先给投影补一个独立命名的字段**（**不能复用 `resourceType` 这个名字**）。
+3. **`citeAuthor` 只能按「去分隔符后集合相等」比**（权威那条无姓名拆分，且作者自己两条登记的姓名顺序
+   互不相同）；**`label` 权威侧无对应字段、不可核** ⇒ D146「13 个登记事实字段」这句其实多算了一个，
+   **能被权威记录核的只有 12 个**（这与验收条件那 8 个里本来就没有 `label` 是一致的）。
+
+⇒ **D146 的修法仍是新门禁代码（刹车期间不做）**，但**落地时按上面这三条写，不会造出一道常驻假红**。
+
+### G. 待本人介入
+
+1. **积压刹车仍是开着的**（本地 ahead **30** ≥ 15）⇒ **线上跑的仍是 `22add56`**
+   （= 源仓 `origin/main`；Pages 部署由 push 到 main 触发 ⇒ 线上内容 = `22add56` 的产物）。
+   ⚠️ 本轮已**再次实测**：线上**没坏**（§C：拿 `22add56` 自己构建出的产物去跑 `check-live-site`
+   ⇒ **exit 0，37 个产物路由全部 200**）⇒ 那道门禁的红**全部是「线上落后 30 个提交」**，不是站点损坏。
+   ⇒ **建议优先处理 push**，不然每一轮巡检都在给一个越来越大的差异集做体检。
+2. **D146**（胶囊对着 DataCite 核）—— 仍是待修（本轮只把**验收条件补注了三处**「比法」，见 §F），
+   **留待刹车解除后那一轮落地**，本轮**不代拍**。
+3. **D147**（dev server 暴露面）—— 沿用上一轮定下的口径，本轮**无新信息**，不重复讨论。
+4. **待拍板 60**（依赖漏洞审计要不要进 CI 的定时任务）—— 本轮再次实测该门禁**当前是绿的**
+   （130 个包 0 漏洞），但「谁保证周期性跑」那一问仍未解。
