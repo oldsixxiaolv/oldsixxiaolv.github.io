@@ -105,31 +105,11 @@
   {% inlineCss "src/assets/css/tokens.css" %}
   {% inlineCss "src/assets/css/base.css" %}
 
-  {# —— Non-critical CSS：components / layout / pages 异步加载
-     preload + onload swap + <noscript> 同步 fallback —— #}
-  <link rel="preload" as="style" href="{{ '/assets/css/components.css' | relUrl }}" onload="this.onload=null;this.rel='stylesheet'" />
-  <link rel="preload" as="style" href="{{ '/assets/css/layout.css' | relUrl }}" onload="this.onload=null;this.rel='stylesheet'" />
-  <link rel="preload" as="style" href="{{ '/assets/css/pages.css' | relUrl }}" onload="this.onload=null;this.rel='stylesheet'" />
-  <noscript>
-    <link rel="stylesheet" href="{{ '/assets/css/components.css' | relUrl }}" />
-    <link rel="stylesheet" href="{{ '/assets/css/layout.css' | relUrl }}" />
-    <link rel="stylesheet" href="{{ '/assets/css/pages.css' | relUrl }}" />
-  </noscript>
-
-  {# —— a11y.css (Phase 2A.3)：与其余非关键 CSS 一起异步加载 ——
-       注意它"必须最后生效"这件事并不依赖 link 标签的书写顺序（4 个 preload
-       并行下载，落到 cascade 的先后是不确定的），真正的保障有两条：
-         1. a11y.css 是全站唯一使用 !important 的样式表，它的覆盖规则不会
-            被 components/layout/pages 的普通声明反超（base.css 里那段
-            prefers-reduced-motion 与它重复且内容相同，不构成冲突）；
-         2. 剩下的 :root 自定义属性覆盖（prefers-contrast / forced-colors 两块）
-            只能和 tokens.css 竞争，而 tokens.css 是内联在 head 更靠前的 <style>，
-            异步样式表总是追加到 head 末尾，永远排在其后。
-       所以把它放最后只是保持可读性，真正让它安全的是上面两条。 —— #}
-  <link rel="preload" as="style" href="{{ '/assets/css/a11y.css' | relUrl }}" onload="this.onload=null;this.rel='stylesheet'" />
-  <noscript>
-    <link rel="stylesheet" href="{{ '/assets/css/a11y.css' | relUrl }}" />
-  </noscript>
+  {# —— 站内样式表：标准 <link rel="stylesheet"> 同步加载，避免 preload+onload 引起 FOUC 或非标准浏览器裸页 —— #}
+  <link rel="stylesheet" href="{{ '/assets/css/components.css' | relUrl }}" />
+  <link rel="stylesheet" href="{{ '/assets/css/layout.css' | relUrl }}" />
+  <link rel="stylesheet" href="{{ '/assets/css/pages.css' | relUrl }}" />
+  <link rel="stylesheet" href="{{ '/assets/css/a11y.css' | relUrl }}" />
 
   {# —— 打印样式 ——
        media="print" 是关键：屏幕浏览时浏览器**不会下载这个文件**，

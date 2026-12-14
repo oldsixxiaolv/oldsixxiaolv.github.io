@@ -208,7 +208,7 @@ export async function init(ctx) {
     ),
     el("input", {
       type: "search",
-      placeholder: "Filter by title / body / tag…",
+      placeholder: "Filter annotations…",
       aria: { label: "Filter annotations" },
       class: "annot-pane__filter",
     })

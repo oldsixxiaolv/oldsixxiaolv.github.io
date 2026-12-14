@@ -269,7 +269,7 @@
     --text-muted:     var(--color-neutral-500);
     --text-accent:    var(--color-accent-500);
     --link-color:     var(--color-brand-400);
-    --link-hover:     var(--color-brand-300);
+    --link-hover:     var(--color-brand-500);
 
     --bg-page:       var(--color-neutral-0);
     --bg-surface:    var(--color-neutral-100);
@@ -330,7 +330,7 @@
   --text-muted:     var(--color-neutral-500);
   --text-accent:    var(--color-accent-500);
   --link-color:     var(--color-brand-400);
-  --link-hover:     var(--color-brand-300);
+  --link-hover:     var(--color-brand-500);
 
   --bg-page:       var(--color-neutral-0);
   --bg-surface:    var(--color-neutral-100);

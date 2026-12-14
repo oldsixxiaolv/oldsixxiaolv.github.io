@@ -242,58 +242,56 @@
   .is-flash, .annot-item.is-flash { animation: none; }
 }
 
-/* ---------- 5. 批注侧栏（hairline 边界、0 圆角、字号收紧） ---------- */
+/* ---------- 5. 批注侧栏 ---------- */
 .annot-pane {
   position: sticky;
-  /* topbar 是 56px 的 sticky 导航，原来这里写 32px —— 一滚动面板头
-     （标题 + 计数徽章）就滑到顶栏底下被盖住。88px = 56 + 32 呼吸。 */
   top: 88px;
   align-self: start;
   width: 100%;
   max-height: calc(100vh - 112px);
   overflow-y: auto;
   padding: var(--space-4);
-  background: transparent;       /* 去 surface */
+  background: var(--bg-surface);
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--border-subtle);
-  border-radius: 0;              /* 去圆角 */
-  box-shadow: none;              /* 去 shadow */
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1);
   scrollbar-width: thin;
 }
 .annot-pane::-webkit-scrollbar { width: 6px; }
 .annot-pane::-webkit-scrollbar-thumb {
   background: var(--border-default);
-  border-radius: 0;              /* 去圆角 */
+  border-radius: var(--radius-sm);
 }
 .annot-pane__head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
   margin-bottom: var(--space-3);
-  flex-wrap: wrap;
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border-subtle);
 }
 .annot-filters {
   display: flex;
   flex-wrap: wrap;
+  gap: 2px;
   width: 100%;
-  /* 分段控件：5~6 个独立药丸在 300px 宽的面板里互相抢注意力。
-     收进一条轨道后，未选中项只剩文字，选中项用一条 2px 下划色标 +
-     同色 8% 底 —— 一个控件、两个状态，不再是 5 个小圆角框。 */
+  padding: 2px;
   border: 1px solid var(--border-subtle);
-  background: transparent;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--bg-page) 65%, transparent);
 }
 .annot-filter {
-  /* 显式 inline-flex：按钮内部的匿名 flex 容器会帮忙居中，但那是 UA 实现细节，
-     写出来才在各家浏览器里一致。 */
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: 28px;
+  padding: 4px 9px;
   border: 0;
-  border-inline-start: 1px solid var(--border-subtle);
+  border-radius: calc(var(--radius-sm) - 2px);
   background: transparent;
   color: var(--text-muted);
   font: 500 12px/1 var(--font-body);
@@ -351,15 +349,17 @@
   font-family: var(--font-sans-en);
 }
 .annot-pane__filter {
-  flex: 1 1 180px;
+  flex: 0 0 auto;
+  width: 100%;
   min-width: 0;
+  height: 34px;
   padding: 6px 10px;
-  border: 1px solid var(--border-default);  /* hairline（lead #8） */
-  border-radius: 0;              /* 去圆角 */
-  background: transparent;        /* 去 page 背景 */
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-page);
   color: var(--text-primary);
   font-family: var(--font-body);
-  font-size: 13px;                /* 字号收紧 */
+  font-size: 13px;
   transition: border-color var(--dur-base) var(--ease-out);
 }
 .annot-pane__filter:focus-visible {

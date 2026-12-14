@@ -512,7 +512,7 @@ function fetchJson(url) {
     const mod = url.startsWith("http://") ? http : https;
     const req = mod.get(
       url,
-      { headers: { "User-Agent": "MeteoHub-Check/1.0 (mailto:github.lvyihang.xyz)" } },
+      { headers: { "User-Agent": "MeteoHub-Check/1.0 (mailto:github.lvyihang.top)" } },
       (res) => {
         let body = "";
         res.on("data", (d) => (body += d));

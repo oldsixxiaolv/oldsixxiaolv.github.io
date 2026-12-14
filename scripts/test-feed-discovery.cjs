@@ -202,8 +202,8 @@ const INJECT = {
   feedAtomWrongUrl: (fx) => {
     const ok = mutate(fx.feed, (t) =>
       t.replace(
-        '<atom:link href="https://github.lvyihang.xyz/feed.xml" rel="self" type="application/rss+xml" />',
-        '<atom:link href="https://github.lvyihang.xyz/papers/" rel="self" type="application/rss+xml" />'
+        `<atom:link href="${fx.siteUrl}/feed.xml" rel="self" type="application/rss+xml" />`,
+        `<atom:link href="${fx.siteUrl}/papers/" rel="self" type="application/rss+xml" />`
       )
     );
     if (!ok) throw new Error("没找到 feed.xml 的 <atom:link>");
@@ -229,7 +229,7 @@ const INJECT = {
   /* FD4：Sitemap: 指向外域 */
   robotsExternalSitemap: (fx) => {
     const ok = mutate(fx.robots, (t) =>
-      t.replace("Sitemap: https://github.lvyihang.xyz/sitemap.xml", "Sitemap: https://example.com/sitemap.xml")
+      t.replace(`Sitemap: ${fx.siteUrl}/sitemap.xml`, "Sitemap: https://example.com/sitemap.xml")
     );
     if (!ok) throw new Error("没找到 robots.txt 的 Sitemap: 行");
   },
@@ -237,8 +237,8 @@ const INJECT = {
   robotsTwoSitemaps: (fx) => {
     const ok = mutate(fx.robots, (t) =>
       t.replace(
-        "Sitemap: https://github.lvyihang.xyz/sitemap.xml",
-        "Sitemap: https://github.lvyihang.xyz/sitemap.xml\nSitemap: https://github.lvyihang.xyz/sitemap.xml"
+        `Sitemap: ${fx.siteUrl}/sitemap.xml`,
+        `Sitemap: ${fx.siteUrl}/sitemap.xml\nSitemap: ${fx.siteUrl}/sitemap.xml`
       )
     );
     if (!ok) throw new Error("没找到 robots.txt 的 Sitemap: 行");

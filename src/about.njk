@@ -389,7 +389,7 @@ editPaths:
   {# —— 2. 两栏：研究关键词 / 单位 —— #}
   <div class="about-blocks" data-reveal>
     <section class="about-block" aria-labelledby="about-topics-title">
-      <p class="about-eyebrow">RESEARCH TOPICS</p>
+      <p class="about-eyebrow">01 · FOCUS</p>
       <h2 id="about-topics-title">Research topics</h2>
       <ul class="tag-cloud about-topics">
         {% for topic in site.author.knowsAbout %}
@@ -399,7 +399,7 @@ editPaths:
     </section>
 
     <section class="about-block" aria-labelledby="about-affils-title">
-      <p class="about-eyebrow">AFFILIATIONS</p>
+      <p class="about-eyebrow">02 · INSTITUTIONS</p>
       <h2 id="about-affils-title">Affiliations</h2>
       <ul class="about-affils">
         {% for aff in site.author.affiliations %}
@@ -417,7 +417,7 @@ editPaths:
      两列就够，表格在这个信息量下会显得像成绩单。整组判空。 #}
   {% if site.author.education %}
   <section aria-labelledby="about-edu-title" data-reveal>
-    <p class="about-eyebrow">EDUCATION</p>
+    <p class="about-eyebrow">03 · TRAINING</p>
     <h2 id="about-edu-title">Education</h2>
     <ol class="about-edu">
       {% for e in site.author.education %}
@@ -441,7 +441,7 @@ editPaths:
      不留一个空标题在页面上。 #}
   {% if site.author.skills %}
   <section aria-labelledby="about-skills-title" data-reveal>
-    <p class="about-eyebrow">TECHNICAL SKILLS</p>
+    <p class="about-eyebrow">04 · TOOLKIT</p>
     <h2 id="about-skills-title">What I work with</h2>
     <dl class="about-skills">
       {% for group in site.author.skills %}
@@ -463,7 +463,7 @@ editPaths:
      字段逐个判空：没有 DOI 就不印 DOI 徽标，没有年份就不印年份。 #}
   {% if site.publications and site.publications.length %}
   <section aria-labelledby="about-output-title" data-reveal>
-    <p class="about-eyebrow">SELECTED OUTPUT</p>
+    <p class="about-eyebrow">05 · PUBLICATIONS</p>
     <h2 id="about-output-title">Selected output</h2>
     <ul class="about-output">
       {% for p in site.publications %}
@@ -498,7 +498,7 @@ editPaths:
      ORCID 早就填了真实 ID（0009-0005-3511-0546），占位判据还在走"待补"分支；
      而 Scholar 根本没有对应的 site.author.scholar 字段，属于纯装饰。 #}
   <section class="about-contact-section" aria-labelledby="about-contact-title">
-    <p class="about-eyebrow">CONTACT</p>
+    <p class="about-eyebrow">06 · LINKS</p>
     <h2 id="about-contact-title">Contact</h2>
     <dl class="about-contact">
       <div class="about-contact__row">

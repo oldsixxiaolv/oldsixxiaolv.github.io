@@ -49,21 +49,41 @@ editPaths:
      "你产出过什么"，中间插一段自我介绍反而把答案隔开了。 #}
   {% include "partials/publications.njk" %}
 
+  {% if collections.blog and collections.blog.length %}
+  <section class="home-notes" id="recent-notes" aria-labelledby="home-notes-title" data-reveal>
+    <div class="home-notes__head">
+      <div>
+        <p class="home-eyebrow">WRITING</p>
+        <h2 class="home-blockhead__title" id="home-notes-title">Recent technical notes</h2>
+      </div>
+      <a class="home-notes__all" href="{{ '/blog/' | relUrl }}">All notes <span aria-hidden="true">→</span></a>
+    </div>
+    <ol class="home-notes__list">
+      {% for post in collections.blog %}
+        {% if loop.index0 < 3 %}
+        <li class="home-notes__item">
+          <a class="home-notes__card" href="{{ post.url | relUrl }}">
+            <span class="home-notes__meta">
+              <time datetime="{{ post.date | dateToIso | truncate(10, true, '') }}">{{ post.date | dateToIso | truncate(10, true, '') }}</time>
+              {% if post.data.readingTime %}<span>{{ post.data.readingTime }} min read</span>{% endif %}
+            </span>
+            <h3 class="home-notes__title">{{ post.data.title }}</h3>
+            {% if post.data.excerpt %}<p class="home-notes__excerpt">{{ post.data.excerpt }}</p>{% endif %}
+          </a>
+        </li>
+        {% endif %}
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+
   <section class="home-intro" data-reveal>
     <p class="home-intro__label">A working archive</p>
     <div class="home-intro__body">
-      {#- currentFocusEn 是含专有名词的整句（"Extreme precipitation over North China"），
-          这里刻意**不加 | lower** —— 加上会把 "North China" 压成 "north china"，
-          正文句子读着像地名普查表。researchEn 是普通名词列表，加 | lower 才对。
-          与 src/about.njk 的同一处决策保持一致；门禁 28 会盯住这条。
-          ⚠️ 这段注释必须**放在段落之外**：写在句子中间时，{#- 会把
-             "Currently focused on" 后的换行一起吃掉，渲染成
-             "focused onExtreme precipitation..."（自己踩过一次）。 -#}
       <p>
-        {{ site.author.jobTitle }} at
+        This site collects ongoing research notes, reproducible scripts, and figure records developed at the
         <a href="{{ site.author.affiliationUrl }}" target="_blank" rel="noopener noreferrer">{{ site.author.affiliationEn }}</a>,
-        working on {{ site.author.researchEn | lower }}. Currently focused on
-        {{ site.author.currentFocusEn }}.
+        with current attention on {{ site.author.currentFocusEn }}.
       </p>
       {# 这一段原来写的是「Storm identification code and figure data are released openly —
          the stage-identification **tool** is archived on Zenodo」：把一条**登记为 Dataset**

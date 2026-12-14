@@ -205,18 +205,22 @@ MeteoHub
 │   - h2：Selected publications                          │
 │   - 论文卡：标题 / 期刊 / 状态角标 / 作者身份标签          │
 ├────────────────────────────────────────────────────────┤
+│ 近期技术笔记 #recent-notes                              │
+│   - h2：Recent technical notes + All notes →           │
+│   - 最新 3 篇博客文章卡片（日期 / 阅读时长 / 标题 / 摘要） │
+├────────────────────────────────────────────────────────┤
 │ 自我介绍 .home-intro                                    │
 │   - A working archive + 当前研究重点                    │
 ├────────────────────────────────────────────────────────┤
 │ 数据图（partials/extreme-precip.njk）                  │
 │   - h2：North China precipitation, 1960-2025            │
-│   - 构建期生成的 inline SVG + 图注                       │
+│   - 构建期生成的 inline SVG + 图注 + 关键指标侧栏         │
 ├────────────────────────────────────────────────────────┤
 │ Footer                                                 │
 └────────────────────────────────────────────────────────┘
 ```
 
-区块锚点：`partials/hero.njk` · `partials/publications.njk` · `.home-intro` · `partials/extreme-precip.njk`
+区块锚点：`partials/hero.njk` · `partials/publications.njk` · `#recent-notes` · `.home-intro` · `partials/extreme-precip.njk`
 
 ### 4.2 `/portfolio/`
 

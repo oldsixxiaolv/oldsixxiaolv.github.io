@@ -520,8 +520,12 @@ const INJ_OG_IMAGE = (p) => editText(p.html, (s) => s.replace(/(<meta property="
 const INJ_TW_IMAGE = (p) => editText(p.html, (s) => s.replace(/(<meta name="twitter:image" content=")[^"]*(")/, `$1${OTHER}$2`));
 const INJ_BODY_SRC = (p) =>
   editText(p.html, (s) => s.replace(/(class="paper-figure__img"\s*\n\s*src=")[^"]*(")/, `$1../../${OTHER.replace(/^\//, "")}$2`));
+const siteUrlOf = (sitePath) => {
+  const m = fs.readFileSync(sitePath, "utf8").match(/url:\s*"([^"]+)"/);
+  return m ? m[1].replace(/\/+$/, "") : "https://github.lvyihang.top";
+};
 const INJ_LD_IMAGE = (p) =>
-  editText(p.html, (s) => editJsonLd(s, "ScholarlyArticle", (n) => ({ ...n, image: `https://github.lvyihang.xyz${OTHER}` })));
+  editText(p.html, (s) => editJsonLd(s, "ScholarlyArticle", (n) => ({ ...n, image: `${siteUrlOf(p.site)}${OTHER}` })));
 const INJ_OG_W = (p) => editText(p.html, (s) => s.replace(/(<meta property="og:image:width" content=")[^"]*(")/, "$11200$2"));
 const INJ_BODY_H = (p) => editText(p.html, (s) => s.replace(/(paper-figure__img"[\s\S]*?height=")[^"]*(")/, "$1630$2"));
 const INJ_FM_COVER = (p) =>
@@ -547,18 +551,19 @@ const INJ_BOTH = (p) => {
       .replace(/(src:\s*")\/assets\/img\/publications\/trmm-fig10\.jpg(")/, `$1${OTHER}$2`)
       .replace(/(width:\s*)1400(,\s*\n\s*height:\s*)745/, "$11200$2630")
   );
+  const siteUrl = siteUrlOf(p.site);
   editText(p.html, (s) =>
     editJsonLd(
       s
-        .replace(/(<meta property="og:image" content=")[^"]*(")/, `$1https://github.lvyihang.xyz${OTHER}$2`)
-        .replace(/(<meta name="twitter:image" content=")[^"]*(")/, `$1https://github.lvyihang.xyz${OTHER}$2`)
+        .replace(/(<meta property="og:image" content=")[^"]*(")/, `$1${siteUrl}${OTHER}$2`)
+        .replace(/(<meta name="twitter:image" content=")[^"]*(")/, `$1${siteUrl}${OTHER}$2`)
         .replace(/(class="paper-figure__img"\s*\n\s*src=")[^"]*(")/, `$1../../${OTHER.replace(/^\//, "")}$2`)
         .replace(/(<meta property="og:image:width" content=")[^"]*(")/, "$11200$2")
         .replace(/(<meta property="og:image:height" content=")[^"]*(")/, "$1630$2")
         .replace(/(paper-figure__img"[\s\S]*?width=")[^"]*(")/, "$11200$2")
         .replace(/(paper-figure__img"[\s\S]*?height=")[^"]*(")/, "$1630$2"),
       "ScholarlyArticle",
-      (n) => ({ ...n, image: `https://github.lvyihang.xyz${OTHER}` })
+      (n) => ({ ...n, image: `${siteUrl}${OTHER}` })
     )
   );
 };

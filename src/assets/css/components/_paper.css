@@ -127,9 +127,10 @@
 }
 
 .annot-pane__head input[type="search"] {
-  height: 32px;
+  height: 34px;
+  width: 100%;
   font-size: var(--fs-small);
-  flex: 0 1 160px;
+  flex: 0 0 auto;
 }
 
 /* 这里曾经是「筛选条容器」的样式（display:flex + gap + margin-bottom），

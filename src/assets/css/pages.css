@@ -622,10 +622,109 @@
    拼出来的完整类名在源码里根本不存在 → 会被判成"定义了却没用"的死类。
    用元素选择器就没有这个问题。
    =========================================================================== */
+/* —— 首页近期技术笔记导流 —— */
+.home-notes {
+  margin-top: clamp(var(--space-7), 6vw, var(--space-8));
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border-subtle);
+}
+.home-notes__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.home-notes__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  font: 600 12px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--link-color);
+  text-decoration: none;
+}
+.home-notes__all:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.home-notes__list {
+  list-style: none;
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.home-notes__item { min-inline-size: 0; }
+.home-notes__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: border-color var(--dur-base) var(--ease-out),
+              box-shadow var(--dur-base) var(--ease-out),
+              transform var(--dur-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .home-notes__card:hover {
+    border-color: var(--color-brand-400);
+    box-shadow: var(--shadow-2);
+    transform: translateY(-2px);
+  }
+}
+.home-notes__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font: 500 11px/1.3 var(--font-mono);
+  color: var(--text-muted);
+}
+.home-notes__title {
+  margin: 0;
+  font-family: var(--font-serif-en);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+.home-notes__excerpt {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+@media (max-width: 900px) {
+  .home-notes__list { grid-template-columns: 1fr; }
+}
+
 .home-chart { margin-top: clamp(var(--space-7), 7vw, var(--space-8)); }
 .home-chart__lead { margin: var(--space-3) 0 0; max-inline-size: 68ch; color: var(--text-secondary); font-size: 15px; line-height: 1.7; }
+.home-chart__layout {
+  margin-top: var(--space-5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.home-shell .home-chart__layout {
+  grid-template-columns: minmax(0, 880px) minmax(240px, 1fr);
+}
+@media (max-width: 1120px) {
+  .home-shell .home-chart__layout { grid-template-columns: minmax(0, 1fr); }
+}
 .chart {
-  margin: var(--space-5) 0 0;
+  margin: 0;
   max-inline-size: 880px;
   padding: var(--space-5);
   background: var(--bg-surface);
@@ -633,6 +732,75 @@
   border-top: 2px solid color-mix(in srgb, var(--color-brand-400) 60%, var(--border-default));
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1);
+}
+.home-chart__stats {
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.home-chart__stats-label {
+  margin: 0 0 var(--space-3);
+  font: 600 11px/1.2 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-accent);
+}
+.home-chart__stat-list {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.home-chart__stat {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.home-chart__stat:first-child { padding-top: 0; border-top: 0; }
+.home-chart__stat dt {
+  margin: 0;
+  font: 600 11px/1.3 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.home-chart__stat dd {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.home-chart__stat dd strong {
+  font-family: var(--font-serif-en);
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-inline-end: 2px;
+}
+.home-chart__stat-sub {
+  display: block;
+  margin-top: 2px;
+  font: 400 11.5px/1.45 var(--font-mono);
+  color: var(--text-muted);
+}
+.home-chart__note-link {
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.home-chart__note-link a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  font: 600 12px/1.2 var(--font-mono);
+  color: var(--link-color);
+  text-decoration: none;
+}
+.home-chart__note-link a:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .chart__panels { display: grid; gap: var(--space-5); grid-template-columns: 1fr; }
 @media (min-width: 760px) { .chart__panels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

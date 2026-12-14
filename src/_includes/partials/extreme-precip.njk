@@ -44,6 +44,7 @@
   <h2 class="home-blockhead__title" id="home-chart-title">{{ extremePrecip.heading }}</h2>
   <p class="home-chart__lead">{{ extremePrecip.lead }}</p>
 
+  <div class="home-chart__layout">
   <figure class="chart">
     <div class="chart__panels">
       {% for panel in extremePrecip.panels %}
@@ -119,6 +120,34 @@
       </p>
     </figcaption>
   </figure>
+
+  <aside class="home-chart__stats" aria-label="North China precipitation summary metrics">
+    <p class="home-chart__stats-label">Key readings · 1960–2025</p>
+    <dl class="home-chart__stat-list">
+      <div class="home-chart__stat">
+        <dt>Annual mean</dt>
+        <dd><strong>{{ extremePrecip.summary.meanAnnualMm }}</strong> mm/yr</dd>
+      </div>
+      <div class="home-chart__stat">
+        <dt>Extreme-day share</dt>
+        <dd><strong>{{ extremePrecip.summary.meanSharePct }}%</strong> R95p / total</dd>
+      </div>
+      <div class="home-chart__stat">
+        <dt>Full-record shift</dt>
+        <dd><strong>+{{ extremePrecip.panels[0].trend.perDecade }}</strong> pp/decade <span class="home-chart__stat-sub">MK p = {{ extremePrecip.panels[0].trend.mkP }} (1960–2019: p = {{ extremePrecip.panels[0].trend.mkPto2019 }})</span></dd>
+      </div>
+      <div class="home-chart__stat">
+        <dt>Recent wettest day</dt>
+        <dd><strong>{{ extremePrecip.summary.recentRx1dayMm }}</strong> mm/day <span class="home-chart__stat-sub">{{ extremePrecip.summary.recentDecadeLabel }} mean</span></dd>
+      </div>
+    </dl>
+    {% if page.url != "/blog/north-china-extreme-precipitation/" %}
+    <p class="home-chart__note-link">
+      <a href="{{ '/blog/north-china-extreme-precipitation/' | relUrl }}">Read the full analysis <span aria-hidden="true">→</span></a>
+    </p>
+    {% endif %}
+  </aside>
+  </div>
 
   {# 交互层模块：只有这张图在页面上时才会去下载它
      （与论文页 paper.njk 动态 import paper-reader 同一做法：

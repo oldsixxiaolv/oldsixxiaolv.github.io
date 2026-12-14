@@ -79,6 +79,7 @@ Cloudflare Pages、Nginx 等任意静态服务。详细运行 / 调试见 `HOW_T
 | 命令 | 查什么 |
 | --- | --- |
 | `npm run build` | 整链：先跑离线门禁，再 Eleventy 构建，再跑产物门禁 |
+| `npm run build:fast` | 日常快速构建：Eleventy + 核心产物/样式/无障碍/结构化数据/论文交互门禁（跳过 70 个门禁自测，十余秒内完成） |
 | `npm run serve` | 本地 dev server（热更新） |
 | `npm run check:gates` | **门禁接线**：每道门禁都必须从 `build` 可达（防止"门禁被摘掉"），**GW1–GW8**：门禁脚本（`check-` / `verify-` 开头）必须从 `build` 可达（GW1）、确实接不上的必须显式登记并写明理由（GW2）、本门禁自己没被卸掉（GW3）、自测脚本（`test-` 开头）也要有人跑（GW4）、**`scripts/` 顶层那些既不是门禁也不是自测的手工脚本必须二选一：接进 `build` 链、或登记成手工工具并写明它需要什么**（GW5 —— 这条缝此前无人看守：实测有脚本依赖**未声明**的第三方包，干净克隆里根本跑不起来）、**登记必须点名它 require 的每一个未声明第三方包**，否则"它需要什么"这句话是空的（GW6 —— 机器核对，不靠人自觉）、**接线必须是「逐字执行」**：每道门禁必须有一个可达的 npm script，其命令里有一段**逐字**等于 `node scripts/<门禁>`（GW7 —— 实测此前全仓 17 道门禁的"自己没被卸掉"判据都只按**文件名出现**来认，于是 `\|\| true` 架空退出码、注释掉、带参数都能让门禁判绿说自己接上了）、**幽灵依赖看守**：门禁 / 自测 / `scripts/lib` 共享库 require 的第三方包必须在 `package.json` 里声明（GW8 —— 实测 `gray-matter` / `js-yaml` / `nunjucks` 此前只因 @11ty/eleventy 捎带安装才 require 得到，换版或换严格布局的包管理器时会静默消失 ⇒ 本机全绿、CI 直接崩） |
 | `npm run check:selftest-guard` | **自测档位清单守卫**：每个接在 build 链上的自测都必须经由 `scripts/run-selftest.cjs` 跑，并与 `scripts/lib/selftest-slots.cjs` 的**静态清单**双向对账（少跑一档、多跑一档都判红）—— 静态清单**独立于各自测实现**，删掉某一档时清单不会跟着变 ⇒ 守卫当场红（从实现反推的清单是镜子，不是守卫）；包装器另有一条**兜底判据**：每个行首标记行都必须有出处（是清单里的编号、还是登记过的锚点、还是被显式声明成「不是一档」），没有出处就判红 ⇒ 编号形态不合格的档不再"守卫看不见"；元门禁五条判据：SG1（接线上的自测必须都在静态清单里，否则守卫对它完全无效）、SG2（必须经由包装器，绕过包装器等于没人守）、SG3（清单不许留孤儿：文件没了、或没人跑，都判红）、SG4（覆盖度自证：接线自测数与清单条目数都不得低于下限，防止两边被一起砍掉时一起变绿）、SG5（登记自洽：锚点词不得与清单编号重叠、锚点次数必须为正整数、登记不许留孤儿） |
@@ -239,13 +240,13 @@ Cloudflare Pages、Nginx 等任意静态服务。详细运行 / 调试见 `HOW_T
 | robots | `/robots.txt` | |
 | 仓库引用元数据 | 仓库根 `CITATION.cff` | CFF 1.2.0；GitHub 的 "Cite this repository" 按钮读它，`preferred-citation` 指向站内那篇 JGR 论文 |
 
-### 部署到 GitHub Pages（`github.lvyihang.xyz` 根目录）
+### 部署到 GitHub Pages（`github.lvyihang.top` 根目录）
 
 本项目部署在**用户站仓库** `oldsixxiaolv/oldsixxiaolv.github.io`，内容铺在域名根 `/`，没有子路径：
 
-1. `src/_data/site.js` 的 `url` 设为 `https://github.lvyihang.xyz` —— 全站唯一绝对地址来源，canonical / og:url / sitemap 全由它派生。
+1. `src/_data/site.js` 的 `url` 设为 `https://github.lvyihang.top` —— 全站唯一绝对地址来源，canonical / og:url / sitemap 全由它派生。
 2. **不要**硬编码 `/assets/...`，全部用 `{{ '/assets/css/pages.css' | relUrl }}` 过滤器渲染成相对路径（`assets/...` / `../assets/...`）。相对路径与挂载点无关，`_site/` 整个文件夹扔到哪都能跑；**唯一例外是 404 页**——GitHub Pages 会把 `/404.html` 的内容送到任意未匹配路径，而浏览器地址栏仍停在请求路径上，相对 URL 在那里没有正确解，所以 404 页的站内 URL 一律**根绝对**（`/assets/...`），普通页面仍照旧相对。
-3. 仓库 **Settings → Pages → Source → `GitHub Actions`**，Custom domain 填 `github.lvyihang.xyz`。
+3. 仓库 **Settings → Pages → Source → `GitHub Actions`**，Custom domain 填 `github.lvyihang.top`。
 4. dev server 验证：`npm run serve`，开 `http://127.0.0.1:8080/`，与线上结构一致。
 5. 发布：把内容推到 `origin` 的 `main` 分支 —— 部署工作流监听这个分支，推上去即部署：
 

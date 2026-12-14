@@ -3,7 +3,7 @@
 站点是**纯静态站**：Eleventy 3 把 `src/` 编译成 `_site/`（HTML + CSS + JS + 图片，无后端、无数据库、无服务端代码）。产物可以直接托管在 GitHub Pages 上。
 
 - 仓库：`oldsixxiaolv/oldsixxiaolv.github.io`（**用户站仓库**，内容铺在域名根 `/`）
-- 线上地址：**<https://github.lvyihang.xyz/>**
+- 线上地址：**<https://github.lvyihang.top/>**
 - 发布方式：GitHub Actions（push 到 `main` 自动触发）
 
 ---
@@ -55,8 +55,8 @@ Settings → Actions → General 把 "Read and write permissions" 打开。
 
 ### 4. 自定义域名（本仓库 Settings 里配）
 
-- DNS：`github.lvyihang.xyz` CNAME → `oldsixxiaolv.github.io`（已生效，实测可解析）
-- 本仓库 **Settings → Pages → Custom domain** 填 `github.lvyihang.xyz` → Save
+- DNS：`github.lvyihang.top` CNAME → `oldsixxiaolv.github.io`（已生效，实测可解析）
+- 本仓库 **Settings → Pages → Custom domain** 填 `github.lvyihang.top` → Save
 - Enforce HTTPS：保持勾选
 - 证书：等 TLS 签发，最长 24 小时
 
@@ -105,7 +105,7 @@ git push origin main
 站点在域名根，**没有路径前缀**。`src/_data/site.js` 的 `url` 是全站唯一绝对地址来源：
 
 ```js
-url: "https://github.lvyihang.xyz"     // canonical / og:url / sitemap 全由它派生
+url: "https://github.lvyihang.top"     // canonical / og:url / sitemap 全由它派生
 ```
 
 `url` 只影响**元数据**（canonical、og、sitemap、JSON-LD），不影响页面里的资源引用——
@@ -151,10 +151,10 @@ npm run serve
 
 部署后逐条确认：
 
-- [ ] <https://github.lvyihang.xyz/> 返回 200，且能看到人像照片
+- [ ] <https://github.lvyihang.top/> 返回 200，且能看到人像照片
 - [ ] `/about/`、`/blog/` 返回 200
-- [ ] `curl -s https://github.lvyihang.xyz/ | grep canonical` 显示的地址**不带** `/MeteoHub/`
-- [ ] `curl -s https://github.lvyihang.xyz/sitemap.xml` 里每条 `<loc>` 都返回 200
+- [ ] `curl -s https://github.lvyihang.top/ | grep canonical` 显示的地址**不带** `/MeteoHub/`
+- [ ] `curl -s https://github.lvyihang.top/sitemap.xml` 里每条 `<loc>` 都返回 200
 - [ ] 浏览器 DevTools → Network 里 `assets/css/pages.css`、`assets/img/author/portrait.jpg` 都是 200
 - [ ] 分享链接的预览图是 `Yihang Lyu`（不是旧的 `Yihang Lv`）
 - [ ] 页脚 `Edit this page` 指向 GitHub 编辑界面

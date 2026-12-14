@@ -171,55 +171,44 @@ module.exports = {
   //
   // 为什么是这个地址：站点部署在**用户站仓库** oldsixxiaolv.github.io
   // （`<user>.github.io` 是用户站仓库，内容铺在域名根 `/`，没有 /MeteoHub/
-  // 这一层），该仓库的 Pages 自定义域名设为 github.lvyihang.xyz。
-  // 所以站点根就是 https://github.lvyihang.xyz/，url 里不能再加子路径。
+  // 这一层），该仓库的 Pages 自定义域名设为 github.lvyihang.top。
+  // 所以站点根就是 https://github.lvyihang.top/，url 里不能再加子路径。
   // ⚠️ 加错的后果很隐蔽：页面本身照常渲染（资源走相对路径，与挂载点无关），
   // 但 canonical / og:url / sitemap 会指向一个 404 的地址——搜索爬虫和
   // 微信、Twitter 的分享卡片拿到的都是死链，只有看源码才能发现。
   // deploy.yml 里的断言则防止有人不小心把 CNAME 混进产物（一个自定义
   // 域名只能属于一个站点，重复声明会导致部署被 GitHub 判为域名占用）。
-  url: "https://github.lvyihang.xyz",
+  url: "https://github.lvyihang.top",
 
   // —— 本站占用的**主机名**清单（真源）——
   // site.url 管的是「站点唯一的绝对地址来源」；这一份管的是**同一域名下的
   // 其它主机名**：哪些是本站在用的、哪些不是。
   //
-  // 为什么要有它（2026-10-28 实测，不是推测）：lvyihang.xyz 这个域名下
-  // 一共有三台主机，**只有一台是活的**：
-  //   · github.lvyihang.xyz → CNAME oldsixxiaolv.github.io → HTTP 200（本站）
-  //   · lvyihang.xyz        → A 记录落在 Cloudflare 段 → **HTTP 521**
-  //                           （zone 在、origin 坏了）；该域**无 MX**（收不了邮件）
-  //   · www.lvyihang.xyz    → A 记录 43.133.175.183（腾讯云）→ **80/443 全不可连**
-  //   （境内直连实测，见 docs/IMPROVEMENT-LOG.md 的 2026-10-28 场次）
-  // 仓内此前**没有任何地方**声明过这件事 ⇒ 谁写死一个 lvyihang.xyz/ 的链接
-  // （再自然不过的写法），所有门禁全绿、线上就是一个死链。
+  // 实测（2026-12-13）：lvyihang.top 这个域名下三台主机中，只有一台指向本站：
+  //   · github.lvyihang.top → GitHub Pages → HTTP 200（本站）
+  //   · lvyihang.top        → HTTP 502（本站不用它）
+  //   · www.lvyihang.top    → HTTP 502（本站不用它）
+  //   （原域名 github.lvyihang.xyz 已在 GitHub Pages 返回 404 Site not found）
   // 门禁 35 据此核对：产物里出现的**自有域名**主机名必须在本清单里，
   // 且状态必须是 active。
-  //
-  // ⚠️ 本清单只陈述「本站用不用这个主机名」；**DNS 怎么处置是本人的取舍**
-  //    （已登记为待决策项），本仓不代拍。
   hosts: {
     // 自有域名（registrable domain）：这一段下的任何主机名都算「自己家的」。
-    domain: "lvyihang.xyz",
+    domain: "lvyihang.top",
     entries: [
       {
-        host: "github.lvyihang.xyz",
+        host: "github.lvyihang.top",
         status: "active",
         note: "本站的正式地址（site.url 就是它），内容铺在域名根 /",
       },
       {
-        host: "lvyihang.xyz",
+        host: "lvyihang.top",
         status: "inactive",
-        note:
-          "2026-10-28 实测：Cloudflare zone 在、origin 坏了 ⇒ HTTP 521；" +
-          "该域无 MX（收不了邮件）。本站不用它。",
+        note: "2026-12-13 实测 HTTP 502，本站不用它。",
       },
       {
-        host: "www.lvyihang.xyz",
+        host: "www.lvyihang.top",
         status: "inactive",
-        note:
-          "2026-10-28 实测：指向腾讯云 43.133.175.183，80/443 全不可连；" +
-          "若该 IP 已被释放并转分配给别人，它会变成悬空 DNS（子域接管面）。本站不用它。",
+        note: "2026-12-13 实测 HTTP 502，本站不用它。",
       },
     ],
   },

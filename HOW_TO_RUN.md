@@ -13,7 +13,7 @@
 npm run serve
 ```
 
-默认监听 **http://127.0.0.1:8080/**。站点部署在 `github.lvyihang.xyz` 的**根目录**，
+默认监听 **http://127.0.0.1:8080/**。站点部署在 `github.lvyihang.top` 的**根目录**，
 没有路径前缀 —— dev server 与生产构建的 URL 结构一致。改 `src/` 下任意
 `.njk` / `.md` / `.css` / `.js` 文件后浏览器会自动刷新；
 但 `src/assets/css/components/` 下的 partial 例外（见下节），改它们要重启 dev server。

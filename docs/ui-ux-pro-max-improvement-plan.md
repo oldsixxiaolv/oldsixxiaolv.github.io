@@ -115,7 +115,7 @@ MeteoHub 已经完成一轮深度优化，具备完整的自有设计系统：
 （`src/about.njk` 内联样式里的窄屏档）。技能建议的 `375 / 768 / 1024 / 1440` 仍未采纳。
 这条**是本文里唯一还没落地的改进项**。
 
-- 现状断言：`breakpoints=360,640,760,768,820,860,1024`
+- 现状断言：`breakpoints=360,640,760,768,820,860,900,1024,1120`
 
 ---
 
@@ -137,7 +137,7 @@ MeteoHub 已经完成一轮深度优化，具备完整的自有设计系统：
 （不再是当时记的那两个文件）。`src/assets/css/base.css` 里还留着当时的实测记录：
 换成 `anywhere` 之后，窄视口下能撑破整页的元素从 132 个降到 30 个，剩下的都是本来就该 `nowrap` 的短标签。
 
-- 现状断言：`overflow-wrap-anywhere=yes` · `min-inline-size-zero=3`
+- 现状断言：`overflow-wrap-anywhere=yes` · `min-inline-size-zero=4`
 
 ---
 
