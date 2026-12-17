@@ -788,33 +788,74 @@ async function runChecks(base, expectedDir, opts) {
     }
   }
 
-  /* ---------- L7：线上响应头 —— 传输安全与内容类型 ----------
-   * 为什么要有这一条（2026-10-28 场次）：
-   *   此前每轮巡检都要**手工 curl 一次线上**看响应头 —— 而"手工"意味着
-   *   **没人保证它每周都被看**。既然这张门禁本来就跑在"部署之后"（CI 的
-   *   verify-live job），把这条**已有的事实**变成判据 ⇒ 手工复核变成自动告警。
-   *   两格：
-   *   ① **HSTS** 必须在，且 max-age ≥ 1 年 —— 抓「传输安全被降级」
-   *      （典型触发：域名改挂代理 / 换主机 / 中间层把头改掉）。
-   *   ② **HTML 页面的 content-type 媒体类型必须是 text/html** —— 抓
-   *      「页面被当成下载而不是渲染」（典型触发：静态文件被当二进制发）。
-   *      ⚠️ 只判**媒体类型**，不判 charset：字符集由文档自己的
-   *         `<meta charset="UTF-8">` 保证（check:lang 也守着编码那一格）。
-   * ⚠️ **一条事实一条红因**：HSTS 是**每个主机一条**、content-type 是**每类页面一条**
-   *    ⇒ 同一类问题只报一条（把全部页面列进去），不按页面数报 N 条。
-   * ⚠️ **前提不在场就不报**（首页没取到 ⇒ 那是 L1 的事）：
-   *    绝不能把「没取到」当成「头不对」。 */
+/* ---------- 探测明文 HTTP 是否强制跳转 HTTPS（GitHub Pages Enforce HTTPS） ---------- */
+async function probeHttpEnforcesHttps(base) {
+  let u;
+  try {
+    u = new URL(base);
+  } catch {
+    return { ok: false, detail: "URL 无法解析" };
+  }
+  if (u.protocol !== "https:") return { ok: false, detail: "非 HTTPS 站点" };
+  const httpUrl = `http://${u.host}/`;
+  try {
+    const res = await fetch(httpUrl, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(15000),
+      headers: { "user-agent": "MeteoHub-live-check/1.0" },
+    });
+    const loc = res.headers.get("location") || "";
+    const isRedirect = res.status === 301 || res.status === 302 || res.status === 307 || res.status === 308;
+    let locOk = false;
+    if (loc) {
+      try {
+        const target = new URL(loc, httpUrl);
+        locOk = target.protocol === "https:" && target.host.toLowerCase() === u.host.toLowerCase();
+      } catch {
+        locOk = false;
+      }
+    }
+    if (isRedirect && locOk) {
+      return { ok: true, status: res.status, location: loc };
+    }
+    return { ok: false, detail: `HTTP ${res.status}${loc ? ` → ${loc}` : "（未跳转 HTTPS）"}` };
+  } catch (e) {
+    return { ok: false, detail: `探测失败（${e.message}）` };
+  }
+}
+
+/* ---------- L7：线上响应头 —— 传输安全与内容类型 ----------
+   * 两格：
+   *   ① **传输安全**：若线上返回 HSTS，其 max-age 必须 ≥ 1 年；
+   *      若未返回 HSTS（2026-12 实测 GitHub Pages 自定义域名如 jekyllrb.com /
+   *      pages.github.com / github.lvyihang.top 均不发送 HSTS，且仓库无权自定义响应头），
+   *      则实测明文 HTTP 是否强制 301/308 跳转至同主机 HTTPS（Enforce HTTPS）——
+   *      未开启 Enforce HTTPS（如明文返回 200）依然当场判红。
+   *   ② **HTML 页面的 content-type 媒体类型必须是 text/html**。 */
   if (htmlLocal.length > 0 && live.size > 0) { // L7 起点（自测的负对照替换这一行）
     const home = local.find((f) => f.rel === "index.html");
     const homeLive = home ? live.get(home.rel) : null;
     if (homeLive && homeLive.status === 200 && homeLive.headers) {
       const hsts = homeLive.headers.get("strict-transport-security");
       if (!hsts) {
-        problems.push(
-          `L7 线上首页没有 strict-transport-security（HSTS）—— 浏览器第一次访问可能走明文 HTTP，` +
-            `之后才有理由强制 HTTPS。本站直连 GitHub Pages（自带 HSTS），这条变红说明` +
-            `**托管方式变了**（套了代理 / 换了主机）⇒ 要重新确认传输安全。`
-        );
+        const redirectProbe =
+          opts && opts.httpRedirect !== undefined
+            ? opts.httpRedirect
+            : base.startsWith("https://")
+              ? await probeHttpEnforcesHttps(base)
+              : { ok: false, detail: "未启用 HTTPS 重定向" };
+        if (redirectProbe && redirectProbe.ok) {
+          notes.push(
+            `L7 线上未下发 HSTS（GitHub Pages 自定义域名默认不下发），已实测明文 HTTP ` +
+              `${redirectProbe.status} 强制跳转至 ${redirectProbe.location}（Enforce HTTPS 已生效 ✔）。`
+          );
+        } else {
+          problems.push(
+            `L7 线上首页没有 strict-transport-security（HSTS），且明文 HTTP 未强制跳转 HTTPS` +
+              `${redirectProbe && redirectProbe.detail ? `（${redirectProbe.detail}）` : ""} —— ` +
+              `传输安全已降级，请检查仓库 Settings → Pages → Enforce HTTPS 或边缘代理配置。`
+          );
+        }
       } else {
         const m = /max-age\s*=\s*(\d+)/i.exec(hsts);
         const maxAge = m ? Number(m[1]) : 0;
@@ -825,8 +866,6 @@ async function runChecks(base, expectedDir, opts) {
               `实质等于没有 HSTS。`
           );
         } else {
-          /* ⚠️ **必须留一条正向确认**：没有输出与"判据压根没跑"长得一模一样
-             （仓里反复栽过的那一格：没报错 ≠ 没问题）。 */
           notes.push(
             `L7 线上首页的 strict-transport-security = 「${hsts}」（max-age ${maxAge} ≥ 1 年 ✔）。`
           );
