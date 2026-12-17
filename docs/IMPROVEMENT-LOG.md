@@ -36685,3 +36685,88 @@ Crossref/DataCite 直查；这两条**不在** CA 门禁的视野内 —— 那�
 3. **D147**（dev server 暴露面）—— 沿用上一轮定下的口径，本轮**无新信息**，不重复讨论。
 4. **待拍板 60**（依赖漏洞审计要不要进 CI 的定时任务）—— 本轮再次实测该门禁**当前是绿的**
    （130 个包 0 漏洞），但「谁保证周期性跑」那一问仍未解。
+
+## 2026-12-17 · 巡检轮次：**积压刹车已解除**（ahead 0）后的一次小步修复 —— 把传递依赖 `semver` 升到 7.8.6（GHSA-rfgr-cjwv-66j6）＋ 外部权威记录再核一轮
+
+### A. 本轮定位（**先说清本轮做了什么、没做什么**）
+
+preflight 实测：本地 **ahead 0**（`main...origin/main` 无差异，HEAD `7990d52`）⇒ **积压刹车未触发**
+（`backlog_brake_active: false`），可按规范实施高确定性小步改进。
+
+本轮**只落一处修复**（锁文件 3 行），外加标准体检与外部引文核对。
+**没有**新增门禁、**没有**改 `site.js` / 产品代码 / CI / `.bib` / 依赖声明，
+**没有**修 D146 / D147（理由见 §E）。
+
+### B. 只读体检结论（**命令实跑**，全程在 `/tmp` 的隔离克隆里）
+
+- `npm ci` 成功（130 个包）⇒ `npm run build` **exit 0**（整条门禁链全绿，含线上核查门禁**自测**的 27 档注入矩阵；线上核查本身属部署之后，不在 build 链里）。
+- 注入面 / 外链 `rel="noopener noreferrer"` / 产物洁净度 / 学术引文一致性（`check:citation-meta`、
+  `check:citation-cff`、`check:citation-authority`）**全部在 build 链内绿**。
+- `.github/workflows/deploy.yml` 静态读：workflow 级 `permissions: contents: read`；
+  6 个 action 全部 **pin 到 40 位 commit SHA**；`persist-credentials: false`；`npm ci` 走官方源。
+- 仓内 `_site/` **未被改写**（没有在共享工作树里跑过构建）。
+
+### C. 本轮的真实缺陷：传递依赖 `semver@7.8.5` 的 ReDoS 公告（**已修**）
+
+**实测**（修前）：`npm audit --registry=https://registry.npmjs.org` 报 **1 条 moderate** ——
+`semver 7.0.0 - 7.8.5`，GHSA-rfgr-cjwv-66j6（range parsing 的 ReDoS）；
+仓库自己的 `node scripts/check-dep-audit.cjs`（判据 DA1/DA2）**通过**，因为 DA1 只对
+**high / critical** 判红，moderate 只列出。⇒ 这是一处「门禁绿、但漏洞确实在」的依赖。
+
+**修法**：把锁文件里 `node_modules/semver` 从 `7.8.5` 升到 **`7.8.6`**（公告区间之外），
+**只改 3 行**（`version` / `resolved` / `integrity`）：
+
+- 由 `@11ty/eleventy` 声明的 `^7.8.1` 覆盖 ⇒ **不改 `package.json`、不新增依赖声明、不加 override**；
+- `resolved` 仍指向 `registry.npmmirror.com`（与锁文件其余 129 条同口径，CI 侧
+  `replace-registry-host=always` 的前提不变）；`integrity` 取自 registry
+  （官方源与镜像源对 `semver@7.8.6` 返回**同一个** sha512）。
+
+**验证**（隔离克隆，三条都实跑）：
+
+- `npm ci`（走镜像源）成功，`node -p "require('./node_modules/semver/package.json').version"` ⇒ **7.8.6**；
+- `npm audit --registry=https://registry.npmjs.org` ⇒ **found 0 vulnerabilities**；
+  `node scripts/check-dep-audit.cjs` ⇒ 漏洞统计**全 0**（修前 `moderate=1`）；
+- `npm run build` **exit 0**（修后重跑整链）。
+
+**诚实边界**：这条是 **dev-only 的构建期依赖**（不进 `_site/`），其输入是仓内自己的
+`package.json` / 锁文件，**不是线上站点的可达面** ⇒ 真实风险很低；本轮修它是「已公告的
+漏洞不该常驻在依赖树里」，**不得**把它写成「站点漏洞」。
+
+### D. 引文：**外部权威记录再核对一轮** ＋ `citation-crosscheck` 为什么本轮跳过
+
+**ARIS `openalex` 逐条核**（3 个 `.bib` 条目，**命令实跑**，在 `/tmp` 空目录执行、只读 stdout、不落盘）：
+
+- `Wu2026Insights`（论文，`10.1029/2026JD046836`）：题名逐字一致、7 位作者顺序一致、年份 2026、
+  刊名 "Journal of Geophysical Research Atmospheres"（OpenAlex 规范化去掉了冒号，站内取的是 Crossref 登记全名）⇒ **一致**。
+- `lyu2025thunderstorms`（数据集，`10.5281/zenodo.18041880`）：OpenAlex 返回的仍是**概念 DOI**
+  `10.5281/zenodo.16662143` 的记录（题名为论文题名、作者 yihang Lyu、年份 2025）⇒ 与站内
+  「版本 DOI ＋ 概念 DOI 两条都声明」的口径**一致**。本轮另取 DataCite 实时记录核了版本 DOI：
+  登记题名是**论文题名**、`publicationYear` 是 **2026**、`version 2.0`、`cc-by-4.0` ——
+  与 `.bib` 的 `citeTitle`（"Thunderstorms stage identification"）/ `citeYear`（2025）**不同**，
+  但这正是 `site.js` 里**已写明并刻意保留**的双口径（引用条目与论文参考文献表逐字一致，
+  页面同时摆出登记题名）⇒ **不是缺陷，本轮不动**。
+- `lyu2026insights`（胶囊，`10.24433/CO.6720035.v1`）：题名、作者、年份 2026、venue "Code Ocean" ⇒ **一致**。
+
+⚠️ **`citation-crosscheck` 本轮「识别但未执行」**：openpyxl 已就绪（3.1.5），但第二个条件不满足 ——
+`scripts/citation-authority.json` 最后一次改动是 `ac0ea7b`（2026-11-23），`.bib` 的生成源
+（`site.js` 的 publications 段）此后**没有**变过（2026-12-13 的 `752e6f3` 只改了 `url` / `domain` 字段，
+`.bib` 的条目字段一字未动）⇒ 两个产物都**早于**上一次审计记录（2026-12-03），按「绑产物变化、
+不绑时钟」的规则重跑不会产生新信号。
+
+### E. 本轮**没有**做的事（**避免下轮重复查**）
+
+- **没有**修 **D146**（胶囊对着 DataCite 核的门禁）：修它要新增门禁代码 ＋ 重新生成权威快照
+  （快照是外部事实的副本，改动需人过目）⇒ 超出「一处高确定性小步修复」的边界，**本轮不代拍**。
+- **没有**修 **D147**（dev server 暴露面）：两条路径（A 改措辞 / B 加 wrapper）**都还没拍板**，
+  沿用上一轮定下的口径。
+- **没有**重跑 `citation-crosscheck`（产物未变，理由见 §D）。
+- **没有** `git push`、没有在共享工作树里跑构建、没有动用户其他项目。
+
+### F. 待本人介入
+
+1. **线上域名已换成 `github.lvyihang.top`**（2026-12-13 的 `752e6f3`，本人提交）—— 巡检任务书里
+   写的 `github.lvyihang.xyz` 已过时（原域名在 GitHub Pages 返回 404）。仓内口径已一致，本轮**无动作**。
+2. **D146 / D147** 仍待修；现在刹车已解除（ahead 0），**D146 的修法与验收条件已写全**
+   （见 2026-12-03 那节 §F 与 backlog 那一行），可以直接落地；**D147 需要先在 A / B 两条路里拍一条**。
+3. **待拍板 60**（依赖漏洞审计要不要进 CI 的定时任务）—— 本轮再次实测该门禁当前全绿
+   （130 个包 0 漏洞），但「谁保证周期性跑」那一问仍未解。
