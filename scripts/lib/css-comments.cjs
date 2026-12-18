@@ -161,4 +161,202 @@ function stripProductCssComments(outDir) {
   return stats;
 }
 
-module.exports = { stripCssComments, stripInlineStyleComments, stripProductCssComments };
+/**
+ * 安全压缩 CSS（保留字符串字面量、calc() 运算符空格与伪类后代空格）。
+ */
+function minifyCss(css) {
+  const noComm = stripCssComments(css);
+  let out = "";
+  let i = 0;
+  const n = noComm.length;
+  let buf = "";
+  const flush = () => {
+    if (!buf) return;
+    out += buf
+      .replace(/\s+/g, " ")
+      .replace(/\s*([{};,])\s*/g, "$1")
+      .replace(/;}/g, "}");
+    buf = "";
+  };
+  while (i < n) {
+    const c = noComm[i];
+    if (c === '"' || c === "'") {
+      flush();
+      const quote = c;
+      let s = c;
+      i++;
+      while (i < n) {
+        if (noComm[i] === "\\") {
+          s += noComm.slice(i, i + 2);
+          i += 2;
+          continue;
+        }
+        s += noComm[i];
+        i++;
+        if (noComm[i - 1] === quote) break;
+      }
+      out += s;
+      continue;
+    }
+    buf += c;
+    i++;
+  }
+  flush();
+  return out.replace(/\s*([{};,])\s*/g, "$1").replace(/;}/g, "}").trim();
+}
+
+/**
+ * 安全剥离 JS 注释与多余缩进/空行（完整跳过字符串、模板字面量与正则字面量）。
+ */
+function stripJsCommentsSafe(js) {
+  let out = "";
+  let i = 0;
+  const n = js.length;
+  let lastSig = "";
+  const regexAllowedAfter = new Set(["", "(", "[", "{", ",", ";", "=", ":", "!", "?", "&", "|", "^", "+", "-", "*", "%", "~", "<", ">", "\n"]);
+  while (i < n) {
+    const c = js[i];
+    // Strings and template literals
+    if (c === '"' || c === "'" || c === "`") {
+      const q = c;
+      out += c;
+      i++;
+      while (i < n) {
+        if (js[i] === "\\") {
+          out += js.slice(i, i + 2);
+          i += 2;
+          continue;
+        }
+        out += js[i];
+        if (js[i] === q) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      lastSig = q;
+      continue;
+    }
+    // Line comment
+    if (c === "/" && js[i + 1] === "/") {
+      i += 2;
+      while (i < n && js[i] !== "\n") i++;
+      continue;
+    }
+    // Block comment
+    if (c === "/" && js[i + 1] === "*") {
+      const end = js.indexOf("*/", i + 2);
+      const stop = end === -1 ? n : end + 2;
+      if (js.slice(i, stop).includes("\n")) out += "\n";
+      else out += " ";
+      i = stop;
+      continue;
+    }
+    // Regex literal
+    if (c === "/" && (regexAllowedAfter.has(lastSig) || /(?:return|case|throw|in|of|typeof|void|delete|yield|await)$/.test(out.trimEnd()))) {
+      out += c;
+      i++;
+      let inClass = false;
+      while (i < n) {
+        if (js[i] === "\\") {
+          out += js.slice(i, i + 2);
+          i += 2;
+          continue;
+        }
+        if (js[i] === "[") inClass = true;
+        else if (js[i] === "]") inClass = false;
+        out += js[i];
+        if (js[i] === "/" && !inClass) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      lastSig = "/";
+      continue;
+    }
+    out += c;
+    if (!/[ \t\r]/.test(c)) lastSig = c;
+    i++;
+  }
+  return out
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join("\n") + "\n";
+}
+
+/**
+ * 安全精简产物 HTML：保留 <pre> 与 <!-- source: ... -->，压缩 JSON-LD、剥离普通注释与空行缩进。
+ */
+function compactHtml(html) {
+  const saved = [];
+  const stash = (m) => {
+    saved.push(m);
+    return `__MH_STASH_${saved.length - 1}__`;
+  };
+  let t = html.replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/gi, stash);
+  t = t.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (m, attrs, body) => {
+    if (/application\/ld\+json/i.test(attrs)) {
+      try {
+        return stash(`<script${attrs}>${JSON.stringify(JSON.parse(body))}</script>`);
+      } catch (_) {
+        return stash(m);
+      }
+    }
+    return stash(m);
+  });
+  t = t.replace(/<!--(?!\s*source:)[\s\S]*?-->/g, "");
+  t = t
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join("\n");
+  return t.replace(/__MH_STASH_(\d+)__/g, (_, idx) => saved[Number(idx)]) + "\n";
+}
+
+function minifyProductAssets(outDir) {
+  const fs = require("fs");
+  const path = require("path");
+  const walk = (dir, accept) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (_) {
+      return [];
+    }
+    const out = [];
+    for (const e of entries) {
+      if (e.name.startsWith("._")) continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) out.push(...walk(p, accept));
+      else if (e.isFile() && accept(e.name, p)) out.push(p);
+    }
+    return out;
+  };
+  const writeIfChanged = (file, next) => {
+    const before = fs.readFileSync(file);
+    const after = Buffer.from(next, "utf8");
+    if (!before.equals(after)) fs.writeFileSync(file, after);
+  };
+
+  for (const f of walk(path.join(outDir, "assets", "css"), (n) => n.endsWith(".css"))) {
+    writeIfChanged(f, minifyCss(fs.readFileSync(f, "utf8")));
+  }
+  for (const f of walk(path.join(outDir, "assets", "js"), (n) => n.endsWith(".js"))) {
+    writeIfChanged(f, stripJsCommentsSafe(fs.readFileSync(f, "utf8")));
+  }
+  for (const f of walk(outDir, (n) => n.endsWith(".html"))) {
+    writeIfChanged(f, compactHtml(fs.readFileSync(f, "utf8")));
+  }
+}
+
+module.exports = {
+  stripCssComments,
+  stripInlineStyleComments,
+  stripProductCssComments,
+  minifyCss,
+  stripJsCommentsSafe,
+  compactHtml,
+  minifyProductAssets,
+};

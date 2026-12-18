@@ -1,86 +1,7 @@
 /* ===========================================================================
-   MeteoHub · _nav.css (Phase 2B.5)
-   Navigation chrome: brand + theme toggle + topbar + footer
-   拆分自 components.css（原行号区间: 5-104, 873-958）
+   MeteoHub · _nav.css
+   Navigation chrome: topbar + footer
    ========================================================================= */
-
-/* ---------- Brand ---------- */
-/* 注：.brand / .brand__logo / .brand__name 目前没有模板输出，保留是因为
-   footer 级的品牌锁定块随时可能接回来。
-   ⚠️ 原先这里还写着「.nav / .nav__link / .theme-toggle 是 nav.js 的结构契约，
-   不能删」—— 那句话**是假的**：nav.js 早已连同旧的移动端抽屉一起删除
-   （见 docs/DEFECT-BACKLOG.md D53：它操作的 DOM 在全部产物页面里 0 处，
-   每页下载一份 840 B 却什么都不做），`.nav` / `.nav__link` 一族因此是死样式，
-   已一并删除。现行导航是 .topbar__nav / .topbar__link（见下方 Topbar 段）。
-   .theme-toggle **要保留**：data-theme-toggle 按钮在全部产物页里都存在，
-   theme.js 的按钮联动是活的。 */
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 700;
-  font-size: var(--fs-h5);
-  color: var(--text-primary);
-  letter-spacing: -0.01em;
-  text-decoration: none;
-}
-
-.brand:hover {
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-.brand__logo {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-}
-
-.brand__name em {
-  font-style: normal;
-  color: var(--color-brand-500);
-}
-
-.foot .brand__name {
-  color: var(--text-primary);
-}
-
-
-/* ---------- Theme toggle ---------- */
-.theme-toggle {
-  width: 40px;
-  height: 40px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  transition: background-color var(--dur-base) var(--ease-out),
-              color var(--dur-base) var(--ease-out),
-              transform var(--dur-fast) var(--ease-out);
-}
-
-.theme-toggle:active {
-  transform: scale(0.95);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .theme-toggle:hover {
-    background: var(--bg-muted);
-    color: var(--text-primary);
-  }
-}
-
-.theme-toggle svg {
-  width: 18px;
-  height: 18px;
-}
-
-.theme-toggle .icon-sun { display: none; }
-.theme-toggle .icon-moon { display: block; }
-[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
-[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
-
 
 /* ---------- Topbar (simplified) ---------- */
 /* 用更高 specificity 覆盖同名的 layout.css 规则（该文件在 components 之后
@@ -245,8 +166,7 @@ html body .topbar__inner {
 [data-theme="dark"] .topbar__theme .icon-sun { display: none; }
 [data-theme="dark"] .topbar__theme .icon-moon { display: block; }
 @media (prefers-reduced-motion: no-preference) {
-  .topbar__theme svg,
-  .theme-toggle svg {
+  .topbar__theme svg {
     animation: theme-icon-in var(--dur-base) var(--ease-out);
   }
   @keyframes theme-icon-in {
@@ -274,7 +194,7 @@ html body .topbar__inner {
       animation: topbar-scroll linear both;
       animation-timeline: scroll(root block);
     }
-    html body .topbar::after {
+    html body:has(.detail, .paper) .topbar::after {
       content: "";
       position: absolute;
       inset-inline: 0;

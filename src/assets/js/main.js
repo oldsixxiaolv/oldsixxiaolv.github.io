@@ -100,3 +100,21 @@ import "./theme.js";
     });
   });
 })();
+
+/* Expand [data-print-open] disclosures before printing and restore afterwards. */
+(function initPrintDisclosures() {
+  let reopened = [];
+  window.addEventListener("beforeprint", () => {
+    reopened = [];
+    document.querySelectorAll("details[data-print-open]").forEach((el) => {
+      if (!el.open) {
+        el.open = true;
+        reopened.push(el);
+      }
+    });
+  });
+  window.addEventListener("afterprint", () => {
+    reopened.forEach((el) => { el.open = false; });
+    reopened = [];
+  });
+})();

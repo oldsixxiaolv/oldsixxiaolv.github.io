@@ -66,17 +66,25 @@
      图下方的姓名牌承担"这是谁"：姓名用衬线体呼应大标题，身份行用 12px
      次要色（原来的 .home-hero__micro 就是这个角色，搬到这里更贴合语义）。 #}
   <figure class="home-portrait">
-    <img
-      class="home-portrait__img"
-      src="{{ site.author.photo.portrait | relUrl }}"
-      srcset="{{ site.author.photo.portraitSmall | relUrl }} 300w, {{ site.author.photo.portrait | relUrl }} 600w"
-      sizes="(max-width: 640px) 280px, (max-width: 820px) 340px, 420px"
-      width="{{ site.author.photo.portraitSize.width }}"
-      height="{{ site.author.photo.portraitSize.height }}"
-      alt="{{ site.author.photo.alt }}"
-      loading="eager"
-      fetchpriority="high"
-      decoding="async" />
+    <picture>
+      {%- if site.author.photo.portraitWebp %}
+      <source
+        type="image/webp"
+        srcset="{{ site.author.photo.portraitSmallWebp | relUrl }} 300w, {{ site.author.photo.portraitWebp | relUrl }} 600w"
+        sizes="(max-width: 640px) 280px, (max-width: 820px) 340px, 420px" />
+      {%- endif %}
+      <img
+        class="home-portrait__img"
+        src="{{ site.author.photo.portrait | relUrl }}"
+        srcset="{{ site.author.photo.portraitSmall | relUrl }} 300w, {{ site.author.photo.portrait | relUrl }} 600w"
+        sizes="(max-width: 640px) 280px, (max-width: 820px) 340px, 420px"
+        width="{{ site.author.photo.portraitSize.width }}"
+        height="{{ site.author.photo.portraitSize.height }}"
+        alt="{{ site.author.photo.alt }}"
+        loading="eager"
+        fetchpriority="high"
+        decoding="async" />
+    </picture>
     <figcaption class="home-portrait__plate">
       <span class="home-portrait__name">{{ site.author.name }}</span>
       {# 用 affiliationShort（IAP-CAS）而不是中文全称：这块牌子宽度有限，

@@ -1,6 +1,7 @@
 ---
 layout: layouts/base.njk
 title: Home
+pageCss: pages
 # 首页是"关于本人"的页面（hero 就是本人），所以它在结构化数据里是
 # ProfilePage（mainEntity → 本人），而不是泛泛的 WebPage。
 # 开关放在 front matter 而不是模板里按 URL 硬编码：路由一改，
@@ -45,8 +46,8 @@ editPaths:
      留在 index.njk 里会变成一大坨没法单独引用的内联结构。 #}
   {% include "partials/hero.njk" %}
 
-  {# 论文区：紧接在 hero 之后。首页要回答的问题只有两个——"你是谁"和
-     "你产出过什么"，中间插一段自我介绍反而把答案隔开了。 #}
+  {# 论文区：紧接在 hero 之后。首页用 pubCompact 控制图幅紧凑显示。 #}
+  {% set pubCompact = true %}
   {% include "partials/publications.njk" %}
 
   {% if collections.blog and collections.blog.length %}
@@ -77,6 +78,9 @@ editPaths:
   </section>
   {% endif %}
 
+  {# 数据图：华北 1960-2025 的逐日降水与两个极端指数，构建期画成 inline SVG。 #}
+  {% include "partials/extreme-precip.njk" %}
+
   <section class="home-intro" data-reveal>
     <p class="home-intro__label">A working archive</p>
     <div class="home-intro__body">
@@ -85,17 +89,6 @@ editPaths:
         <a href="{{ site.author.affiliationUrl }}" target="_blank" rel="noopener noreferrer">{{ site.author.affiliationEn }}</a>,
         with current attention on {{ site.author.currentFocusEn }}.
       </p>
-      {# 这一段原来写的是「Storm identification code and figure data are released openly —
-         the stage-identification **tool** is archived on Zenodo」：把一条**登记为 Dataset**
-         的记录说成「code / tool」（D29）。登记事实（DataCite resourceTypeGeneral = Dataset）
-         与记录 description 原文都写着「This **database** is for the article … You can come
-         to my GitHub to download the codes」⇒ **数据在 Zenodo、代码在 GitHub**，两件事各归各处。
-         类型词从真源取（site.author.zenodoType），与 about 页、论文页同一口径。
-         ⚠️ 段的**结构**是门禁的一部分（scripts/check-about-dataset.cjs 的 AP6）：
-         先说"这条记录是什么"（类型词）→ 再说它的链接 → 最后才说代码在 GitHub。
-         门禁只看**链接之前**那段文字（那正是"这条记录是什么"那一句），
-         所以别把"code lives in GitHub"那句挪到 Zenodo 链接**前面**去。
-         data-dataset-home 是给门禁定位用的标记。 #}
       <p>
         The TRMM tropical convection {{ site.author.zenodoType | lower }} behind this work is released
         openly — the {{ site.author.zenodoType | lower }} is archived on
@@ -104,9 +97,6 @@ editPaths:
         <a href="{{ site.author.paperCodeRepo }}" data-code-repo target="_blank" rel="noopener noreferrer">Manuscript_Lvyh</a>.
       </p>
     </div>
-    {# 联系方式直链：全用 site.author 里已确认的真实地址。
-       原来这里挂的是 /feed.xml，但 feed 模板上一轮已删，site.js 的 social 注释
-       也写明"站点已不再提供 RSS"——链接和注释互相打架，这里一并去掉。 #}
     <div class="home-intro__links">
       <a href="mailto:{{ site.author.email }}">Email</a>
       <a href="{{ site.author.orcid }}" target="_blank" rel="noopener noreferrer">ORCID</a>
@@ -115,9 +105,4 @@ editPaths:
       <a href="{{ site.author.csdn }}" target="_blank" rel="noopener noreferrer">CSDN</a>
     </div>
   </section>
-
-  {# 数据图：介绍段说「Currently focused on Extreme precipitation over North China」，
-     紧接着给出这段话的**实证**——华北 1960-2025 的逐日降水与两个极端指数。
-     数值只存在 src/_data/extreme-precip.json 一处，图由构建期画成 inline SVG。 #}
-  {% include "partials/extreme-precip.njk" %}
 </article>

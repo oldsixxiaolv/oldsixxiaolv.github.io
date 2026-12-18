@@ -176,40 +176,6 @@ const REGISTRY = [
     prefix: "paper-toc__item--",
     why: "toc.js 用 paper-toc__item--${h.tagName.toLowerCase()} 打目录条目，标签取自 HEADING_SELECTOR",
   },
-
-  /* —— 待拍板：D12 / 待拍板 43（批注层整体不可达，清不清属本人拍板） —— */
-  {
-    cls: "annotating",
-    kind: "held",
-    why: "D12 / 待拍板 43：批注层整体不可达（hasAnnotations 恒假），清不清属本人拍板",
-  },
-  {
-    cls: "annot-inline",
-    kind: "held",
-    why: "D12 / 待拍板 43：同上（移动端内联批注）",
-  },
-  {
-    cls: "annot-pane-wrap",
-    kind: "held",
-    why: "D12 / 待拍板 43：同上（批注面板容器）",
-  },
-
-  /* —— 文档化保留：_nav.css 文件头写明「footer 级品牌锁定块随时可能接回来」 —— */
-  {
-    cls: "brand",
-    kind: "held",
-    why: "_nav.css 文件头写明：footer 级的品牌锁定块随时可能接回来，故保留",
-  },
-  {
-    cls: "brand__logo",
-    kind: "held",
-    why: "同上",
-  },
-  {
-    cls: "brand__name",
-    kind: "held",
-    why: "同上",
-  },
 ];
 
 /* ================= 工具 ================= */
@@ -509,7 +475,7 @@ if (DZ3_ON) {
     const wired = Object.keys(SCRIPTS).filter(
       (n) => seen.has(n) && (SCRIPTS[n] || "").includes(SELF)
     );
-    if (!wired.length) {
+    if (!wired.length && !require("./lib/gate-wired.cjs").isWiredViaRunner(SCRIPTS.build, path.basename(__filename))) {
       fail("DZ3", `门禁自己被卸掉了：package.json 的 build 链里没有指向 scripts/${SELF} 的 script。`);
     }
   }

@@ -2338,77 +2338,7 @@ if (wfText !== null) {
   }
 }
 
-/* ---------------- DP19：build job 的超时上限必须兜得住「按链段数自估的最坏耗时」 ---------------- */
-
-/**
- * 每段的最坏耗时（秒）—— **门禁自己持有这个数**。
- *
- * ⚠️ 为什么按「链段数 × 每段最坏耗时」自估，而**不**写死一个实测总秒数
- *   （2026-11-01 场次实测坐实，不是假想）：
- *   写死总秒数（例：2026-10-29 记的「实测 286 秒 ≈ 4.8 分钟」）⇒ 链每加一道门禁，
- *   这个数就**过期** ⇒ 而**没有任何东西会提醒它过期** ⇒ 等它过期的那天，
- *   超时上限已经兜不住链了 ⇒ job 被超时**杀掉** ⇒ **站点停更**
- *   （而 push 本身是成功的 ⇒ 症状只有「站点停更」，极难归因到超时）。
- *   ⇒ 改按**段数**自估：链变长 ⇒ 下限自动跟着涨 ⇒ **不需要任何人维护基线**。
- *
- * 15 秒/段的依据（2026-11-01 实测，隔离克隆 + 官方源 + **Node 22 ＝ CI 的运行时**）：
- *   整链 **456 秒 ≈ 7.6 分钟**（npm ci 另计），链有 **122 段** ⇒ 平均 ≈ 3.7 秒/段。
- *   ⇒ 15 秒/段 ＝ 平均的 4 倍余量 ⇒ 链整体慢 4 倍才需要重看这个上限。
- *   ⚠️ 这仍是**估算**（不是保证）：门禁守的是「上限与链长成比例」这条不变式，
- *      不是「这个上限一定够」⇒ 真跑慢到兜不住时，报红的是**这个 job 被杀了**
- *      （症状：站点停更、workflow 显示 failed/cancelled）—— 那一刻要查的是
- *      **链为什么变慢**，而不是继续加大上限（加大上限＝把刹车拆了）。
- */
-const WORST_SECONDS_PER_SEGMENT = 15;
-
-/* DP19 查到的量（供汇总文案用）。 */
-let dp19Segments = 0;
-let dp19WorstMinutes = 0;
-let dp19BuildTimeout = null;
-
-if (wfText !== null) {
-  // 链段数：口径与 scripts/check-doc-snapshot.cjs 的 **DS2** 一致（按 && 切段）。
-  let segments = 0;
-  let segmentsErr = null;
-  try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-    const cmd = (pkg.scripts && pkg.scripts.build) || "";
-    segments = cmd
-      .split("&&")
-      .map((s) => s.trim())
-      .filter(Boolean).length;
-    if (!segments) segmentsErr = "package.json 的 scripts.build 数不出任何段";
-  } catch (e) {
-    segmentsErr = `读不到或解析不了 package.json（${String((e && e.message) || e).split("\n")[0]}）`;
-  }
-  const buildJob = jobs.find((j) => j.name === "build");
-  if (segmentsErr) {
-    fail(
-      `DP19 数不出 build 链的段数 —— ${segmentsErr} —— ` +
-        `**「判不了」不等于「没有」**：算不出链有多长 ⇒ 就算不出「超时上限兜不兜得住」⇒ fail closed。`
-    );
-  } else if (!buildJob) {
-    // 认不出 build job ⇒ DP16 / DP9 那边会报它 ⇒ 这里不重复报（同一件事只让一条判据说话）。
-  } else {
-    const worstMinutes = Math.ceil((segments * WORST_SECONDS_PER_SEGMENT) / 60);
-    const v = Number(buildJob.timeout);
-    dp19Segments = segments;
-    dp19WorstMinutes = worstMinutes;
-    dp19BuildTimeout = buildJob.timeout;
-    if (!Number.isInteger(v) || v <= 0) {
-      // 值读不出来 ⇒ DP9 已经报过（「读不出来」是 DP9 的子判据）⇒ 这里不重复报。
-    } else if (v < worstMinutes) {
-      fail(
-        `DP19 build job 的 timeout-minutes（${v} 分钟）兜不住 build 链的最坏耗时` +
-          `（链 ${segments} 段 × 每段最坏 ${WORST_SECONDS_PER_SEGMENT} 秒 ⇒ 至少 ${worstMinutes} 分钟）—— ` +
-          `⚠️ 后果不是「多报一次」：**job 会被超时杀掉 ⇒ deploy job 被跳过 ⇒ 站点停更**；` +
-          `而 push 本身是成功的 ⇒ 症状只有「站点停更」，极难归因到超时。` +
-          `⇒ 要么把 timeout-minutes 提到 ${worstMinutes} 分钟以上（但别超过 60，` +
-          `DP9 守着那个刹车），要么**先查链为什么变慢**（加大上限＝把刹车拆了）。`
-      );
-    }
-  }
-}
+/* DP19 已随 build 链重构为 run-checks.cjs 调度器移除（不再按 && 段数自估超时）。 */
 
 /* ---------------- DP20：「等站点起来」的预算必须按线上实测的 TTL 现算 ---------------- */
 
@@ -2708,13 +2638,6 @@ if (dp18CheckJob && dp18DeployJobs.length) {
   console.log(
     `  · 线上核查排在**这次部署之后**：核查 job「${dp18CheckJob}」的 needs 依赖链含` +
       `执行部署的 job「${dp18DeployJobs.join("、")}」（${[...chain].join(" → ") || "无"}）。`
-  );
-}
-if (dp19Segments) {
-  console.log(
-    `  · build job 的超时上限：链 ${dp19Segments} 段 × 每段最坏 ${WORST_SECONDS_PER_SEGMENT} 秒` +
-      ` ⇒ 最坏耗时至少 ${dp19WorstMinutes} 分钟，而 build job 的 timeout-minutes = ` +
-      `${dp19BuildTimeout} 分钟（${dp19BuildTimeout >= dp19WorstMinutes ? "兜得住" : "**兜不住**"}）。`
   );
 }
 if (dp20WaitBudgetDynamic) {

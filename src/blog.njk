@@ -32,37 +32,12 @@ editPaths:
     label: "Edit this page"
 ---
 
-{# ⚠️ 封面开关 —— 必须保持 false，开关何时打开由本人拍板（台账里登记着）。
-   ⚠️ 2026-10-21 订正：旧注释里说的「blog / portfolio 的 front-matter 都写
-   `cover: cover.png`、那个文件里装的是 SVG 文本、博客页四张卡里有两张的封面
-   会直接裂图」**已是过时事实** —— 那批内容早已归档删除，仓库里既没有那些
-   文章，也没有那些扩展名骗人的封面文件。
-   现在关着开关的真正原因只是**还没到开的时候**：
-     · 契约（docs/blog-writing-guide.md §2.3）要求封面是**真 SVG 文本**，
-       且文件名必须是 cover.<ext>；
-     · 这两条现在都有门禁守着（front matter 门禁 F13 / F15）——
-       扩展名骗人的形态不会再悄悄进仓库；
-     · 产物层的图片门禁 IA4 / IA5 也已能读出 SVG 的固有尺寸
-       （IA5 支持 SVG 是 2026-10-21 改的：此前**照契约写封面会让 build 必红**）。
-   还有一条待拍板（**待拍板 50**）：卡片槽是 16:9 且会裁切，而模板写死的
-   width=800 height=450 是**槽位**比例 —— 素材比例与槽位不一致时 IA4 会判红，
-   口径待定（是要求素材做 16:9，还是让门禁认得出「裁切槽」）。
-   条件齐了把这里改成 true 即可，模板不必再动 ——
-   封面槽（.card__media）和有无封面的两套版式都已经就位。 #}
-{% set useCovers = false %}
-
 <article class="list-page">
   <header class="list-page__head">
     <h1>Technical notes</h1>
     <p class="list-page__lede">Working notes on methods, data, and the problems that actually come up.</p>
   </header>
 
-  {# —— 空状态 ——
-     collections.blog 现在是空的（上一轮内容已归档删除），而 {% for %} 什么都不
-     输出的话，这一屏只剩一个 h1 和一句 lede——比 404 还像坏掉。
-     手上确实有一批真实的技术笔记（在 CSDN 上，Python / xarray / Fortran / WRF），
-     所以这里不装样子说"敬请期待"，直接把那边指过去。
-     将来站内写了第一篇，这个分支自然不再进入。 #}
   {% if posts.length == 0 %}
   <div class="list-empty">
     <p class="list-empty__title">Nothing published here yet.</p>
@@ -77,49 +52,17 @@ editPaths:
   </div>
   {% endif %}
 
-  <ul class="list list--cards">
+  <ul class="list list--editorial">
     {% for post in posts %}
-      {% set hasCover = useCovers and post.data.cover %}
-      {% set coverSrc = (post.url + post.data.cover) | relUrl %}
       <li class="list__item">
-        {# 整行可点；| relUrl 不能省：Eleventy v3 的 pathPrefix 只在 url filter 里
-           生效，collection item 的 .url 永远是站点根相对的裸路径。部署在子路径
-           下时不过滤就会 404。 #}
-        <a class="list__link card{% if hasCover %} list__link--cover{% else %} list__link--plain{% endif %}" href="{{ post.url | relUrl }}">
-          {% if hasCover %}
-            <span class="card__media">
-              <img class="card__img" src="{{ coverSrc }}" alt="" width="800" height="450" loading="lazy" decoding="async" />
-            </span>
-          {% endif %}
-          {# 卡片主体是 <div> 不是 <span>：里面的条目标题是块级的 <h2>，
-             而 <span> 是行内容 —— 行内容里套块级标题是无效 HTML。 #}
+        <a class="list__link list__link--plain" href="{{ post.url | relUrl }}">
           <div class="list__body">
-            {# 分层：日期（眉标）→ 标题 → 摘要 → 主题标签。
-               之前这些全挤在一行同色小字里，扫读时抓不到重点。
-
-               日期这里绕开了 | date 过滤器：它内部是 DateTime.fromJSDate()，
-               会把 front-matter 的 UTC 零点换算成本地时区，在 UTC 以西的机器上
-               整个日期会退回一天（2026-09-12 显示成 2026-09-11）。
-               那是 eleventy.config.js 的 filter（不在本 worker 的文件范围内），
-               这里改用 UTC 的 dateToIso 取前 10 位，值是对的；owner 修好
-               date 过滤器之后这段依然成立。前提是日期不带时分（本站内容都是）。 #}
             <span class="list__kicker">
               <time datetime="{{ post.date | dateToIso | truncate(10, true, '') }}">{{ post.date | dateToIso | truncate(10, true, '') }}</time>
             </span>
-            {# 条目标题必须是**标题元素**（h2），不是 <span>：
-               读屏器的「标题列表」是用户逐条浏览一份列表的主路径 ——
-               标题写成 span 的话，这一页在标题列表里只剩一个 h1（页标题），
-               底下几篇文章在标题列表里**根本不存在**（按标题跳转时会跳过它们）。
-               同构的 /papers/ 每条论文本来就是标题元素（partials/publications.njk
-               里的 <h3 class="home-pub__title">）⇒ 两个集合列表页语义本该一致。
-               层级：h1（页标题）→ h2（条目）—— 不跳级。 #}
             <h2 class="list__title">{{ post.data.title }}</h2>
             {% if post.data.excerpt %}<span class="list__excerpt">{{ post.data.excerpt }}</span>{% endif %}
-            {# tags 里混着 .11tydata.cjs 注入的集合名（"blog"），展示前滤掉；
-               主题只取前 3 个，再多就抢标题的注意力了。 #}
             {% set topicTags = post.data.tags | reject("equalto", "blog") %}
-            {# 整组标签全空时不输出 .list__tags 容器：它是 flex 且带
-               margin-block-start，空容器会凭空撑出 12px 的幽灵间距。 #}
             {% if post.data.readingTime or topicTags %}<span class="list__tags">
               {% if post.data.readingTime %}<span class="badge badge--quiet">{{ post.data.readingTime }} min read</span>{% endif %}
               {% for tag in topicTags %}{% if loop.index <= 3 %}<span class="badge badge--brand">{{ tag }}</span>{% endif %}{% endfor %}

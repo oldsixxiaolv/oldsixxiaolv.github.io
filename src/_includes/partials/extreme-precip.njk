@@ -76,30 +76,6 @@
 
     <figcaption class="chart__caption">
       <p>
-        <strong>Data.</strong> Daily precipitation from
-        <a href="https://doi.org/{{ extremePrecip.source.dataDoi }}" target="_blank" rel="noopener noreferrer">{{ extremePrecip.source.name }}</a>
-        ({{ extremePrecip.source.grid }}) by
-        {{ extremePrecip.source.creators | join(", ") }}
-        ({{ extremePrecip.source.affiliation }});
-        dataset paper:
-        <a href="https://doi.org/{{ extremePrecip.source.paper.doi }}" target="_blank" rel="noopener noreferrer">{{ extremePrecip.source.paper.title }}</a>,
-        {{ extremePrecip.source.paper.journal }},
-        {{ extremePrecip.source.paper.volume }}({{ extremePrecip.source.paper.issue }}),
-        {{ extremePrecip.source.paper.pages }},
-        {{ extremePrecip.source.paper.year }}.
-        The region is {{ extremePrecip.region.bbox }}
-        ({{ extremePrecip.region.landGridpoints }} land gridpoints inside the box).
-        {{ extremePrecip.method.area }}. {{ extremePrecip.method.weighting }}.
-      </p>
-      <p>
-        <strong>Definitions.</strong>
-        <em>A</em> — {{ extremePrecip.method.r95p }}. A wet day is {{ extremePrecip.method.wetDay }},
-        and each gridpoint's threshold is {{ extremePrecip.method.threshold }}.
-        <em>B</em> — {{ extremePrecip.method.rx1day }}.
-        Thin line: annual value. Thick line and dots: mean of the decade
-        ({{ extremePrecip.summary.recentDecadeLabel }} holds six years, not ten).
-      </p>
-      <p>
         <strong>What it shows.</strong> The region averages
         {{ extremePrecip.summary.meanAnnualMm }} mm of precipitation a year, of which
         {{ extremePrecip.summary.meanSharePct }}% falls on extreme days.
@@ -118,6 +94,33 @@
         mm/day in earlier decades), but its full-record trend is not significant
         (Mann-Kendall p = {{ extremePrecip.panels[1].trend.mkP }}).
       </p>
+      <details class="chart-disclosure" data-print-open>
+        <summary>Data source, region ({{ extremePrecip.region.bbox }}) &amp; definitions</summary>
+        <p>
+          <strong>Data.</strong> Daily precipitation from
+          <a href="https://doi.org/{{ extremePrecip.source.dataDoi }}" target="_blank" rel="noopener noreferrer">{{ extremePrecip.source.name }}</a>
+          ({{ extremePrecip.source.grid }}) by
+          {{ extremePrecip.source.creators | join(", ") }}
+          ({{ extremePrecip.source.affiliation }});
+          dataset paper:
+          <a href="https://doi.org/{{ extremePrecip.source.paper.doi }}" target="_blank" rel="noopener noreferrer">{{ extremePrecip.source.paper.title }}</a>,
+          {{ extremePrecip.source.paper.journal }},
+          {{ extremePrecip.source.paper.volume }}({{ extremePrecip.source.paper.issue }}),
+          {{ extremePrecip.source.paper.pages }},
+          {{ extremePrecip.source.paper.year }}.
+          The region is {{ extremePrecip.region.bbox }}
+          ({{ extremePrecip.region.landGridpoints }} land gridpoints inside the box).
+          {{ extremePrecip.method.area }}. {{ extremePrecip.method.weighting }}.
+        </p>
+        <p>
+          <strong>Definitions.</strong>
+          <em>A</em> — {{ extremePrecip.method.r95p }}. A wet day is {{ extremePrecip.method.wetDay }},
+          and each gridpoint's threshold is {{ extremePrecip.method.threshold }}.
+          <em>B</em> — {{ extremePrecip.method.rx1day }}.
+          Thin line: annual value. Thick line and dots: mean of the decade
+          ({{ extremePrecip.summary.recentDecadeLabel }} holds six years, not ten).
+        </p>
+      </details>
     </figcaption>
   </figure>
 

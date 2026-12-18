@@ -1,5 +1,6 @@
 ---
 layout: layouts/base.njk
+pageCss: paper
 ---
 {# ============================================================================
   paper.njk · 论文详情页 layout
@@ -209,7 +210,10 @@ layout: layouts/base.njk
   {%- if pub.plainLanguageSummary %}
   <section class="paper-plain-language" aria-labelledby="paper-plain-language-title">
     <h2 id="paper-plain-language-title">Plain Language Summary</h2>
-    <p>{{ pub.plainLanguageSummary }}</p>
+    <details class="paper-disclosure" data-print-open>
+      <summary>Read publisher plain language summary</summary>
+      <p>{{ pub.plainLanguageSummary }}</p>
+    </details>
   </section>
   {%- endif %}
 
@@ -242,13 +246,21 @@ layout: layouts/base.njk
   {%- if pub and pub.figure and pub.figure.src %}
   <figure class="paper-figure">
     <div class="paper-figure__plate">
-      <img
-        class="paper-figure__img"
-        src="{{ pub.figure.src | relUrl }}"
-        {%- if pub.figure.width and pub.figure.height %} width="{{ pub.figure.width }}" height="{{ pub.figure.height }}"{% endif %}
-        alt="{{ pub.figure.alt }}"
-        loading="lazy"
-        decoding="async" />
+      <picture>
+        {%- if pub.figure.webp %}
+        <source
+          type="image/webp"
+          srcset="{% if pub.figure.webpSmall %}{{ pub.figure.webpSmall | relUrl }} 700w, {% endif %}{{ pub.figure.webp | relUrl }} {{ pub.figure.width }}w"
+          sizes="(max-width: 768px) 680px, 760px" />
+        {%- endif %}
+        <img
+          class="paper-figure__img"
+          src="{{ pub.figure.src | relUrl }}"
+          {%- if pub.figure.width and pub.figure.height %} width="{{ pub.figure.width }}" height="{{ pub.figure.height }}"{% endif %}
+          alt="{{ pub.figure.alt }}"
+          loading="lazy"
+          decoding="async" />
+      </picture>
     </div>
     {%- if pub.figure.caption %}
     <figcaption class="paper-figure__caption"><span class="paper-figure__caption-tag">Figure</span><span>{{ pub.figure.caption }}</span></figcaption>
@@ -355,38 +367,37 @@ layout: layouts/base.njk
            ⚠️ 标题里带版本号：这份清单只对**当前这一版**成立，
            下一版换了文件它就过期了，不能让读者照着一份旧清单去核对新版本。 #}
         {%- if pub.software.files and pub.software.files.length %}
-        <p class="paper-availability__files-title">Files in v{{ pub.software.version }} ({{ pub.software.files.length }})</p>
-        <ul class="paper-availability__files">
-          {%- for f in pub.software.files %}
-          <li class="paper-availability__file">
-            <span class="paper-availability__file-name">{{ f.name }}</span>
-            <span class="paper-availability__meta">{{ (f.bytes / 1000000) | round(1) }} MB · md5:{{ f.md5 }}</span>
-          </li>
-          {%- endfor %}
-        </ul>
-        <span class="paper-availability__note">
-          {%- if pub.software.totalBytes %}{{ (pub.software.totalBytes / 1000000) | round(1) }} MB in total. {% endif -%}
-          Sizes are decimal (1 MB = 1,000,000 bytes). The MD5 values are the checksums Zenodo publishes for this version.
-        </span>
+        <details class="paper-disclosure" data-print-open>
+          <summary class="paper-availability__files-title">Files in v{{ pub.software.version }} ({{ pub.software.files.length }} files{% if pub.software.totalBytes %} · {{ (pub.software.totalBytes / 1000000) | round(1) }} MB{% endif %} · MD5 checksums)</summary>
+          <ul class="paper-availability__files">
+            {%- for f in pub.software.files %}
+            <li class="paper-availability__file">
+              <span class="paper-availability__file-name">{{ f.name }}</span>
+              <span class="paper-availability__meta">{{ (f.bytes / 1000000) | round(1) }} MB · md5:{{ f.md5 }}</span>
+            </li>
+            {%- endfor %}
+          </ul>
+          <span class="paper-availability__note">
+            {%- if pub.software.totalBytes %}{{ (pub.software.totalBytes / 1000000) | round(1) }} MB in total. {% endif -%}
+            Sizes are decimal (1 MB = 1,000,000 bytes). The MD5 values are the checksums Zenodo publishes for this version.
+          </span>
+        </details>
         {%- endif %}
         {# —— 可复制的引用条目 ——
-           读者的下一动作常常是"在我的论文里引用这份数据"，不是"点开下载"。
-           只给链接，读者还得自己回 Zenodo 拼字段；给 BibTeX 才是一步到位。
-           字段与论文参考文献表里那条完全一致（同一 DOI、同一标题、同一作者），
-           这样论文和本站给出的引用不会打架。 #}
+           按钮置顶一键复制（main.js 走 .textContent，折叠态可直接复制）；
+           原始 BibTeX / RIS 收纳进原生 <details data-print-open>，打印时自动展开。 #}
         {%- if pub.software.citeTitle %}
-        <pre class="paper-cite__bibtex paper-availability__bibtex" id="paper-bibtex-dataset" tabindex="0">{{ pub.software | resourceBibtex("dataset") }}</pre>
         <p class="paper-cite__actions">
           <button type="button" class="btn btn--ghost btn--sm" data-copy-target="paper-bibtex-dataset">Copy dataset BibTeX</button>
-        </p>
-        {# RIS 条目：与上面那条 BibTeX **同源同字段**（同一个 filter 的另一半）。
-           两种格式都给，是因为引用管理器各有各的偏好：Zotero 认 BibTeX，
-           EndNote / NoteExpress / Mendeley 认 RIS。只给一种，另一半读者
-           只能手敲——手敲的 DOI / 卷期很容易错，错一次的引用成本比没有高。 #}
-        <pre class="paper-cite__ris paper-availability__ris" id="paper-ris-dataset" tabindex="0">{{ pub.software | resourceRis("dataset") }}</pre>
-        <p class="paper-cite__actions">
           <button type="button" class="btn btn--ghost btn--sm" data-copy-target="paper-ris-dataset">Copy dataset RIS</button>
         </p>
+        <details class="cite-disclosure" data-print-open>
+          <summary>View BibTeX / RIS</summary>
+          <p class="cite-disclosure__format">BibTeX</p>
+          <pre class="paper-cite__bibtex paper-availability__bibtex" id="paper-bibtex-dataset" tabindex="0">{{ pub.software | resourceBibtex("dataset") }}</pre>
+          <p class="cite-disclosure__format">RIS</p>
+          <pre class="paper-cite__ris paper-availability__ris" id="paper-ris-dataset" tabindex="0">{{ pub.software | resourceRis("dataset") }}</pre>
+        </details>
         {%- endif %}
       </dd>
       {%- endif %}
@@ -397,14 +408,17 @@ layout: layouts/base.njk
         <span class="paper-availability__meta">Code Ocean · v{{ pub.capsule.version or "—" }} · {{ pub.capsule.license or "" }} · DOI <a href="https://doi.org/{{ pub.capsule.doi }}" target="_blank" rel="noopener noreferrer">{{ pub.capsule.doi }}</a></span>
         <span class="paper-availability__note">Code, data and the compute environment are packaged together, so the analysis can be re-run as published.</span>
         {%- if pub.capsule.citeTitle %}
-        <pre class="paper-cite__bibtex paper-availability__bibtex" id="paper-bibtex-capsule" tabindex="0">{{ pub.capsule | resourceBibtex("software") }}</pre>
         <p class="paper-cite__actions">
           <button type="button" class="btn btn--ghost btn--sm" data-copy-target="paper-bibtex-capsule">Copy capsule BibTeX</button>
-        </p>
-        <pre class="paper-cite__ris paper-availability__ris" id="paper-ris-capsule" tabindex="0">{{ pub.capsule | resourceRis("software") }}</pre>
-        <p class="paper-cite__actions">
           <button type="button" class="btn btn--ghost btn--sm" data-copy-target="paper-ris-capsule">Copy capsule RIS</button>
         </p>
+        <details class="cite-disclosure" data-print-open>
+          <summary>View BibTeX / RIS</summary>
+          <p class="cite-disclosure__format">BibTeX</p>
+          <pre class="paper-cite__bibtex paper-availability__bibtex" id="paper-bibtex-capsule" tabindex="0">{{ pub.capsule | resourceBibtex("software") }}</pre>
+          <p class="cite-disclosure__format">RIS</p>
+          <pre class="paper-cite__ris paper-availability__ris" id="paper-ris-capsule" tabindex="0">{{ pub.capsule | resourceRis("software") }}</pre>
+        </details>
         {%- endif %}
       </dd>
       {%- endif %}
@@ -450,16 +464,19 @@ layout: layouts/base.njk
      与文献管理器之间真正流通的两种机器可读格式。 #}
   <section class="paper-cite" aria-labelledby="paper-cite-title">
     <h2 id="paper-cite-title">Cite this paper</h2>
-    <pre class="paper-cite__bibtex" id="paper-bibtex" data-copy-source="paper-bibtex" tabindex="0">{{ pub | bibtex }}</pre>
     <p class="paper-cite__actions">
       <button type="button" class="btn btn--ghost btn--sm" data-copy-target="paper-bibtex">Copy BibTeX</button>
-      <a class="btn btn--ghost btn--sm" href="{{ '/publications.bib' | relUrl }}" download>Download all BibTeX</a>
-    </p>
-    <pre class="paper-cite__ris" id="paper-ris" data-copy-source="paper-ris" tabindex="0">{{ pub | ris }}</pre>
-    <p class="paper-cite__actions">
       <button type="button" class="btn btn--ghost btn--sm" data-copy-target="paper-ris">Copy RIS</button>
+      <a class="btn btn--ghost btn--sm" href="{{ '/publications.bib' | relUrl }}" download>Download all BibTeX</a>
       <a class="btn btn--ghost btn--sm" href="{{ '/publications.ris' | relUrl }}" download>Download all RIS</a>
     </p>
+    <details class="cite-disclosure" data-print-open>
+      <summary>View BibTeX / RIS</summary>
+      <p class="cite-disclosure__format">BibTeX</p>
+      <pre class="paper-cite__bibtex" id="paper-bibtex" data-copy-source="paper-bibtex" tabindex="0">{{ pub | bibtex }}</pre>
+      <p class="cite-disclosure__format">RIS</p>
+      <pre class="paper-cite__ris" id="paper-ris" data-copy-source="paper-ris" tabindex="0">{{ pub | ris }}</pre>
+    </details>
   </section>
   {%- endif %}
 
@@ -467,21 +484,7 @@ layout: layouts/base.njk
 </article>
 </div>
 
-{# paper-reader.css 仅 paper 页用，inline 成 <style> 让浏览器立即解析。
-   注意：Eleventy 的 `layout:` 是数据级包装而非 Nunjucks `extends`，所以
-   `{% block extraHead %}` 不会跨模板注入到 base.njk 的 head。这里用 inline 替代
-   `<link rel="stylesheet">`，省一次 round trip 且与上面的 ScholarlyArticle JSON-LD
-   一样紧随 <main>，不影响渲染。 #}
-{% inlineCss "src/assets/css/paper-reader.css" %}
-
-{# paper-reader/main.js 是拆分后的入口（Phase 2B.6）。
-   · 动态 import：仅 paper 页加载，其他页面零开销
-   · 浏览器自动并行 fetch 子模块（toc / annotations / highlight / theme）
-   · 解析完 annotations 再挂 highlight，二者通过返回值解耦
-
-   annotationsUrl 只在**确实有批注**时才传：本页没有 annotations.json，
-   传一个必然 404 的地址只会让浏览器白打一个请求再刷一条 console 警告。
-   main.js 见到没有 annotationsUrl 就整段跳过批注模块。 #}
+{# paper-reader/main.js：仅 paper 页按需动态加载（paper.css 已在 base.njk <head> 按需引入） #}
 <script type="module">
   const paperRoot = document.querySelector("article.paper");
   if (paperRoot) {

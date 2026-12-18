@@ -139,11 +139,24 @@
   .topbar,
   .foot__links,
   .skip-link,
-  .theme-toggle,
+  .topbar__theme,
   .paper-toc,
   .paper-footer,
-  .annot-pane__filter {
+  .annot-pane__filter,
+  .annot-filters,
+  .annot-toggle,
+  .annot-close {
     display: none !important;
+  }
+
+  /* 展开全部批注正文（兼容 hidden="until-found" 默认折叠）与打印披露 */
+  .annot-card__body,
+  .annot-card__body[hidden] {
+    display: block !important;
+    content-visibility: visible !important;
+  }
+  details[data-print-open] > summary {
+    font-weight: 600;
   }
 
   /* 批注栏头保留（"批注 (N)" 这样的标题有信息量），但里面的搜索框
@@ -195,7 +208,6 @@
      阴影和圆角在纸上没有意义（还费墨），但**边框要留**——批注卡的
      kind 边线（figure / question / insight / critique）是分类信息，
      去掉就分不清批注类型了。 */
-  .card,
   .annot-card,
   .home-pub,
   .list__item {

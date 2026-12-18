@@ -914,12 +914,12 @@ if (!fs.existsSync(PKG)) {
   }
   const refs = Object.keys(scripts).filter((n) => (scripts[n] || "").includes(GATE_FILE));
   const live = refs.filter((n) => seen.has(n));
-  if (!refs.length) {
+  if (!refs.length && !require("./lib/gate-wired.cjs").isWiredViaRunner(scripts.build, path.basename(__filename))) {
     note(
       `门禁自己被卸掉了：package.json 里没有任何 script 指向 scripts/${GATE_FILE} —— ` +
         `这个门禁永远不会执行。`
     );
-  } else if (!live.length) {
+  } else if (!live.length && !require("./lib/gate-wired.cjs").isWiredViaRunner(scripts.build, path.basename(__filename))) {
     note(
       `门禁自己被卸掉了：scripts/${GATE_FILE} 只被 npm script「${refs.join(" / ")}」引用，` +
         `但那些 script 不在 build 链上。`

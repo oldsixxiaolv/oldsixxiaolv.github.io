@@ -13,7 +13,7 @@
  * ------------------------------------------------------------------------- */
 
 export function init(ctx) {
-  const { pane, itemNodes, annoByTarget, annoById, decorated, wrap } = ctx;
+  const { pane, itemNodes, annoByTarget, annoById, decorated, wrap, setExpanded } = ctx;
   if (!pane || !wrap) return;
 
   // ---- Mobile / responsive pane toggle ----
@@ -38,11 +38,13 @@ export function init(ctx) {
   pane.querySelector(".annot-pane__head").prepend(close);
   wrap.appendChild(toggle);
 
-  // ---- Click on card → activate target ----
+  // ---- Click on card → toggle body & activate target ----
+  const activators = new Map();
   for (const [id, item] of itemNodes.entries()) {
     const info = annoById.get(id);
     const target = info ? info.target : null;
     const activate = (scroll = true) => {
+      if (setExpanded) setExpanded(item, true);
       if (mobileQuery.matches) setPaneOpen(false);
       clearActive();
       item.classList.add("is-active");
@@ -55,12 +57,20 @@ export function init(ctx) {
         }
       }
     };
-    // head 是原生 <button>，Enter / Space 浏览器会自动派发 click，
-    // 再挂一层 keydown 只会让 activate() 跑两次（双份 smooth scroll + 双份 flash 定时器）。
-    item.addEventListener("click", () => activate(true));
+    activators.set(id, activate);
+    // head 是原生 <button>，Enter / Space 浏览器会自动派发 click。
+    item.addEventListener("click", () => {
+      if (item.getAttribute("aria-expanded") === "true") {
+        if (setExpanded) setExpanded(item, false);
+        item.classList.remove("is-active");
+        if (target) target.classList.remove("is-active");
+      } else {
+        activate(true);
+      }
+    });
   }
 
-  // ---- Click on decorated paragraph → activate first card ----
+  // ---- Click on decorated paragraph → expand & activate first card ----
   for (const { target, annos } of decorated) {
     const onTargetActivate = () => {
       if (mobileQuery.matches) setPaneOpen(true);
@@ -69,6 +79,7 @@ export function init(ctx) {
       const firstId = annos[0].id;
       const item = itemNodes.get(firstId);
       if (item) {
+        if (setExpanded) setExpanded(item, true);
         item.classList.add("is-active");
         item.scrollIntoView({ behavior: "smooth", block: "center" });
         item.classList.add("is-flash");
@@ -153,8 +164,13 @@ export function init(ctx) {
   // ---- Direct ?a=id deep link ----
   const url = new URL(location.href);
   const directId = url.searchParams.get("a");
-  if (directId && itemNodes.has(directId)) {
-    setTimeout(() => itemNodes.get(directId).click(), 60);
+  if (directId && activators.has(directId)) {
+    setTimeout(() => {
+      const act = activators.get(directId);
+      const item = itemNodes.get(directId);
+      if (act) act(true);
+      if (item) item.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 60);
   }
 
   function clearActive() {

@@ -569,7 +569,7 @@ function judge(model) {
           早先写的是 `!== null`，而 `undefined !== null` 是 true ⇒ 合成模型
           一进这条分支就 `undefined.includes(...)` ⇒ **整个门禁崩掉**
           （TypeError 直接终止进程，连红因都吐不出来）。 */
-    if (typeof model.buildChain === "string" && !model.buildChain.includes("check:related-links")) {
+    if (typeof model.buildChain === "string" && !model.buildChain.includes("check:related-links") && !require("./lib/gate-wired.cjs").isWiredViaRunner(model.buildChain, path.basename(__filename))) {
       add(
         "RL5",
         `package.json 的 build 链里**没有** check:related-links —— ` +

@@ -575,7 +575,7 @@ if (!cliFiles.length) {
     const wired =
       build.includes("check:copy") &&
       (pkg.scripts["check:copy"] || "").includes("check-copy-export.cjs");
-    if (!wired && CE9_ON) {
+    if (!wired && CE9_ON && !require("./lib/gate-wired.cjs").isWiredViaRunner(build, path.basename(__filename))) {
       problems.push(
         "门禁 CE9：门禁自己被卸掉了：package.json 的 build 链里没有 check:copy，" +
           "或 check:copy 没有指向 scripts/check-copy-export.cjs。"

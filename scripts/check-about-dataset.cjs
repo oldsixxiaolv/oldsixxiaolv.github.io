@@ -492,7 +492,7 @@ if (!fs.existsSync(PKG)) {
   const wired =
     build.includes("check:about-dataset") &&
     (pkg.scripts["check:about-dataset"] || "").includes("check-about-dataset.cjs");
-  if (!wired) {
+  if (!wired && !require("./lib/gate-wired.cjs").isWiredViaRunner(build, path.basename(__filename))) {
     note(
       "门禁自己被卸掉了：package.json 的 build 链里没有 check:about-dataset，" +
         "或 check:about-dataset 没有指向 scripts/check-about-dataset.cjs。"

@@ -70,11 +70,15 @@
    拿不到序数时宁可不显示，也不猜。 #}
 {%- set ORDINAL = { "1": "1st author", "2": "2nd author", "3": "3rd author" } -%}
 
-<section class="home-publications" id="publications" aria-labelledby="home-publications-title">
+<section class="home-publications{% if pubCompact %} home-publications--compact{% endif %}" id="publications" aria-labelledby="home-publications-title">
+  {%- if pubHideHead %}
+  <h2 class="sr-only" id="home-publications-title">{{ pubHeading }}</h2>
+  {%- else %}
   <div class="home-blockhead">
     <p class="home-eyebrow">{{ pubEyebrow }}</p>
     <h2 class="home-blockhead__title" id="home-publications-title">{{ pubHeading }}</h2>
   </div>
+  {%- endif %}
 
   <ol class="home-pub-list">
     {%- for p in pubs %}
@@ -252,13 +256,21 @@
       {%- if p.figure and p.figure.src %}
       <figure class="home-pub__figure">
         <div class="home-pub__figure-plate">
-          <img
-            class="home-pub__figure-img"
-            src="{{ p.figure.src | relUrl }}"
-            {%- if p.figure.width and p.figure.height %} width="{{ p.figure.width }}" height="{{ p.figure.height }}"{% endif %}
-            alt="{{ p.figure.alt }}"
-            loading="lazy"
-            decoding="async" />
+          <picture>
+            {%- if p.figure.webp %}
+            <source
+              type="image/webp"
+              srcset="{% if p.figure.webpSmall %}{{ p.figure.webpSmall | relUrl }} 700w, {% endif %}{{ p.figure.webp | relUrl }} {{ p.figure.width }}w"
+              sizes="(max-width: 760px) 680px, {% if pubCompact %}760px{% else %}1140px{% endif %}" />
+            {%- endif %}
+            <img
+              class="home-pub__figure-img"
+              src="{{ p.figure.src | relUrl }}"
+              {%- if p.figure.width and p.figure.height %} width="{{ p.figure.width }}" height="{{ p.figure.height }}"{% endif %}
+              alt="{{ p.figure.alt }}"
+              loading="lazy"
+              decoding="async" />
+          </picture>
         </div>
         {%- if p.figure.caption %}
         <figcaption class="home-pub__caption"><span class="home-pub__caption-tag">Figure</span><span>{{ p.figure.caption }}</span></figcaption>

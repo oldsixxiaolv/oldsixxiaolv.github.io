@@ -1,6 +1,7 @@
 ---
 layout: layouts/page.njk
 title: "About"
+pageCss: about
 # 关于页是标准的"个人档案页"，结构化数据里声明为 ProfilePage
 # （mainEntity → 本人）。开关放在 front matter，理由同 index.njk。
 profilePage: true
@@ -45,332 +46,32 @@ editPaths:
    都没被引用过**，数据定义了却没有任何模板读它。现在在这里渲染出来。
    ========================================================================== #}
 
-<style>
-/* ============================================================================
-   about 页样式
-   ----------------------------------------------------------------------------
-   为什么写在模板里而不是 pages.css：
-     pages.css 目前整份是 .home-* （首页专用），且首页正由另一条线并行改造；
-     把 .about-* 塞进去等于把两个页面的改动绑在同一个文件上，一改就撞。
-     .about-* 前缀本身也保证了两边不会互相覆盖选择器。
-   规则全部走 tokens.css 的语义变量，暗色模式由 [data-theme="dark"] 自动翻转，
-   本文件不需要任何 dark 分支，也不需要 !important。
-   ========================================================================== */
-
-/* —— 档案头：证件照 + 身份块 ——
-   整页收在 --container-base（960）这一档而不是 .wrap 的 1200：关于页是「读」
-   性质的页面，1200 那档是首页 / 论文三栏的画布宽，档案信息摊在 1200 上
-   两侧会空得很散。960 也就是 layout.css 给列表页 / 详情页定的阅读列。 —— */
-.about { max-width: var(--container-base); }
-.about-hero {
-  display: grid;
-  grid-template-columns: 208px minmax(0, 1fr);
-  gap: clamp(24px, 4vw, 48px);
-  align-items: start;
-  padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--border-default);
-}
-.about-hero__photo {
-  display: block;
-  width: 100%;
-  height: auto;
-  /* 源图就是 4:5，锁死比例：将来换图也不会把下面的文字块顶下去（CLS）。
-     <img> 上的 width/height 属性负责首屏前的比例预留，这条是换图后的兜底。 */
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  background: var(--bg-muted);
-  box-shadow: var(--shadow-2);
-  outline: 1px solid color-mix(in srgb, var(--bg-page) 52%, transparent);
-  outline-offset: -6px;
-}
-.about-eyebrow {
-  margin: 0 0 var(--space-2);
-  font: 600 11px/1 var(--font-mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-accent);
-}
-.about-hero__name {
-  margin: 0;
-  font-size: clamp(2rem, 4.2vw, 3rem);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-/* 原来这里还有一条 .about-hero__name span（渲染中文名的第二行）。
-   姓名改为纯英文、单行呈现后已无对应元素，整条删除——留着就是死 CSS。 */
-.about-hero__role {
-  margin: var(--space-4) 0 0;
-  font-size: var(--fs-body-lg);
-  color: var(--text-secondary);
-}
-.about-hero__role a {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
-  text-underline-offset: 4px;
-}
-.about-hero__role a:hover { text-decoration-color: currentColor; }
-.about-hero__focus {
-  margin: var(--space-2) 0 0;
-  font-size: 17px;
-  color: var(--text-primary);
-}
-.about-hero__bio {
-  margin: var(--space-4) 0 0;
-  max-width: 62ch;
-  font-size: var(--fs-small);
-  line-height: 1.7;
-  color: var(--text-muted);
-}
-
-/* —— 章节标题：档案块与正文散文共用同一档，避免散文 h2 反而比档案标题大 —— */
-.about h2 {
-  margin: var(--space-6) 0 var(--space-3);
-  font-size: clamp(1.2rem, 2.2vw, 1.45rem);
-  letter-spacing: -0.01em;
-}
-/* 区块之间的间距挂在这个相邻兄弟选择器上，而不是靠各块自己写 margin-top：
-   每个档案区的第一个子元素是 .about-eyebrow，而它的 margin-top 是 0，
-   所以 h2 的上边距根本落不到区块边界上——实测技能区、产出区会直接贴在
-   上一块底部，视觉上像同一个区块。写在这里，以后加新区块自动就有间距。 */
-.about > * + * { margin-top: var(--space-6); }
-
-/* —— 两栏档案块：研究关键词 / 单位 —— */
-.about-blocks {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: clamp(24px, 4vw, 48px);
-  margin-top: var(--space-6);
-}
-.about-block { min-width: 0; }
-/* 每个档案块的标题前面都有一行 eyebrow 标签，h2 自己的上边距会把两者撑开。
-   用相邻兄弟选择器一次性解决，比逐块写 .about-block > h2 更好维护。 */
-.about-eyebrow + h2 { margin-top: 0; }
-/* .tag-cloud 只定义了 flex + gap，没清列表符号：直接套 <li> 会让每个关键词
-   前面都挂一个圆点。这里补上 <ul> 的归零。 */
-.about-topics {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* —— 单位清单 ——
-   dl 两列而不是 ul：单位名和「在哪、是什么身份」是两件事，用 dl 分开比
-   在一串文字里加括号更易扫读。
-   padding/list-style 的归零不能省：.about-affils 覆写了 display:grid，但
-   <ul> 的默认 marker 仍然生效，不清的话每张卡片左边会挂一个圆点。 */
-.about-affils {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--space-3);
-}
-.about-affil {
-  padding: var(--space-3);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-inline-start: 2px solid var(--color-brand-400);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-1);
-}
-.about-affil b {
-  display: block;
-  font-family: var(--font-serif-en);
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.25;
-}
-.about-affil span {
-  display: block;
-  margin-top: 4px;
-  font: 600 10px/1 var(--font-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-/* —— 教育经历：左时间轴 / 右学位 + 学校 ——
-   学校名与院系分成两行：学校是"在哪"，院系是"在哪个学院"，同一行塞两句话
-   在窄屏上会挤成难读的长串。年份用等宽字形，扫一眼就知道时间轴方向。 */
-.about-edu {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--space-4);
-  max-width: 62ch;
-}
-.about-edu__row {
-  display: grid;
-  grid-template-columns: 108px minmax(0, 1fr);
-  gap: var(--space-3);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-}
-.about-edu__row:last-child { padding-bottom: 0; border-bottom: 0; }
-.about-edu__period {
-  font: 600 var(--fs-caption)/1.6 var(--font-mono);
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-  padding-top: 2px;
-}
-.about-edu__degree {
-  margin: 0;
-  font-family: var(--font-serif-en);
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-.about-edu__school {
-  margin: 4px 0 0;
-  font-size: var(--fs-small);
-  color: var(--text-secondary);
-}
-.about-edu__detail { display: block; color: var(--text-muted); font-size: var(--fs-caption); }
-
-/* —— 技术能力：四组平铺 ——
-   用 dl 而不是嵌套 ul：组名是「表头」，组内项目是「表项」，dl 的语义正好对上，
-   而且组名可以靠 CSS 单独做小字样式，不用再包一层 div。 */
-.about-skills {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: clamp(16px, 3vw, 32px);
-}
-.about-skillgroup dt {
-  font: 600 11px/1.4 var(--font-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-accent);
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--border-subtle);
-}
-.about-skillgroup dd {
-  margin: var(--space-2) 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-/* 熟练度用色阶而不是进度条：进度条暗示"可量化的百分比"，简历里那不是测量值，
-   只是自评。圆点比进度条诚实，也省掉一整段 JS。 */
-.about-skill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--fs-caption);
-  color: var(--text-secondary);
-}
-.about-skill::before {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--color-accent-500);
-}
-.about-skill--familiar::before { background: var(--border-strong); }
-
-/* —— Selected output：紧凑单条，不复用首页的 .home-pub 大版式 ——
-   关于页要的是"有什么、找哪里"，不是"读论文"；大图 + 成果图在这页是干扰。 */
-.about-output {
-  margin: 0;
-  padding: var(--space-4);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-top: 2px solid color-mix(in srgb, var(--color-brand-400) 55%, var(--border-subtle));
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-1);
-  list-style: none;
-}
-.about-output li + li { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
-.about-output__title {
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 600;
-  line-height: 1.4;
-}
-.about-output__meta {
-  margin: 6px 0 0;
-  font-size: var(--fs-caption);
-  color: var(--text-muted);
-}
-/* 产出列表里的 DOI 链接：暗色下 accent-600 只有 3.49:1，小字不合格 → 走 --text-accent */
-.about-output__meta a { color: var(--text-accent); }
-
-/* —— 联系方式：dl 两列 ——
-   单独成段而不是并进 .about-blocks：联系方式是全宽的一条清单，
-   塞进双栏会逼它去凑右栏的宽度。 —— */
-.about-contact-section { margin-top: var(--space-7); }
-.about-contact {
-  display: grid;
-  margin: 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.about-contact__row {
-  display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.about-contact dt {
-  font: 600 var(--fs-caption)/1.7 var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.about-contact dd {
-  margin: 0;
-  font-size: var(--fs-small);
-  overflow-wrap: anywhere;
-}
-
-/* —— 正文散文：与档案块之间用一条横线断开 —— */
-.about-prose {
-  max-width: 72ch;
-  margin-top: var(--space-7);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--border-default);
-}
-.about-prose > h2:first-child { margin-top: 0; }
-
-/* —— 窄屏：照片上移、双栏并单栏 —— */
-@media (max-width: 860px) {
-  .about-hero { grid-template-columns: 1fr; }
-  .about-hero__photo { width: 180px; }
-  .about-blocks { grid-template-columns: 1fr; }
-  .about-contact__row { grid-template-columns: 1fr; gap: var(--space-1); }
-  /* 年份窄屏改到上一行：108px 的固定列在 390px 视口下会把学位名挤成两三行 */
-  .about-edu__row { grid-template-columns: 1fr; gap: var(--space-1); }
-  .about-edu__period { padding-top: 0; }
-}
-</style>
-
 <article class="about">
 
   {# —— 1. 档案头：这一屏内回答「你是谁、干什么的」——
      身份三件套（姓名 / 职位 / 单位）全部来自 site.author，
      正文的 about.md 里不再出现任何身份词，两处不会打架。 #}
   <header class="about-hero" data-reveal>
-    <img
-      class="about-hero__photo"
-      src="{{ site.author.photo.portrait | relUrl }}"
-      srcset="{{ site.author.photo.portraitSmall | relUrl }} 300w, {{ site.author.photo.portrait | relUrl }} 600w"
-      sizes="(max-width: 860px) 180px, 208px"
-      width="{{ site.author.photo.portraitSize.width }}"
-      height="{{ site.author.photo.portraitSize.height }}"
-      alt="Portrait of {{ site.author.name }}"
-      {# 首屏 LCP 候选：与首页人像（_includes/partials/hero.njk）用的是**同一张图**、
-         同一个角色 —— 加载策略必须一致：loading="eager" + fetchpriority="high"。
-         此前这一处两个属性都缺（靠浏览器默认的 eager 加载），与首页写法不一致，
-         详见缺陷清单 D48；scripts/check-img-loading.cjs（IL1–IL6）现在守着这条。 #}
-      loading="eager"
-      fetchpriority="high"
-      decoding="async"
-    />
+    <picture>
+      {%- if site.author.photo.portraitWebp %}
+      <source
+        type="image/webp"
+        srcset="{{ site.author.photo.portraitSmallWebp | relUrl }} 300w, {{ site.author.photo.portraitWebp | relUrl }} 600w"
+        sizes="(max-width: 860px) 180px, 208px" />
+      {%- endif %}
+      <img
+        class="about-hero__photo"
+        src="{{ site.author.photo.portrait | relUrl }}"
+        srcset="{{ site.author.photo.portraitSmall | relUrl }} 300w, {{ site.author.photo.portrait | relUrl }} 600w"
+        sizes="(max-width: 860px) 180px, 208px"
+        width="{{ site.author.photo.portraitSize.width }}"
+        height="{{ site.author.photo.portraitSize.height }}"
+        alt="Portrait of {{ site.author.name }}"
+        loading="eager"
+        fetchpriority="high"
+        decoding="async"
+      />
+    </picture>
     <div class="about-hero__id">
       <p class="about-eyebrow">ACADEMIC PROFILE</p>
       {# 全英文档案：中文名不进页面。alternateName 仍保留在 site.js 与
@@ -386,20 +87,19 @@ editPaths:
     </div>
   </header>
 
-  {# —— 2. 两栏：研究关键词 / 单位 —— #}
-  <div class="about-blocks" data-reveal>
-    <section class="about-block" aria-labelledby="about-topics-title">
-      <p class="about-eyebrow">01 · FOCUS</p>
-      <h2 id="about-topics-title">Research topics</h2>
-      <ul class="tag-cloud about-topics">
-        {% for topic in site.author.knowsAbout %}
-          <li><span class="badge">{{ topic }}</span></li>
-        {% endfor %}
-      </ul>
-    </section>
+  {# —— 2. 研究关键词（全宽紧凑标签行）—— #}
+  <section class="about-block" aria-labelledby="about-topics-title" data-reveal>
+    <h2 id="about-topics-title">Research topics</h2>
+    <ul class="tag-cloud about-topics">
+      {% for topic in site.author.knowsAbout %}
+        <li><span class="badge">{{ topic }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
 
+  {# —— 3. 两栏：单位 / 教育经历并排 —— #}
+  <div class="about-blocks" data-reveal>
     <section class="about-block" aria-labelledby="about-affils-title">
-      <p class="about-eyebrow">02 · INSTITUTIONS</p>
       <h2 id="about-affils-title">Affiliations</h2>
       <ul class="about-affils">
         {% for aff in site.author.affiliations %}
@@ -410,38 +110,33 @@ editPaths:
         {% endfor %}
       </ul>
     </section>
-  </div>
 
-  {# —— 3. 教育经历 ——
-     数据源 site.author.education。时间轴用 dl（term / 定义）而不是表格：
-     两列就够，表格在这个信息量下会显得像成绩单。整组判空。 #}
-  {% if site.author.education %}
-  <section aria-labelledby="about-edu-title" data-reveal>
-    <p class="about-eyebrow">03 · TRAINING</p>
-    <h2 id="about-edu-title">Education</h2>
-    <ol class="about-edu">
-      {% for e in site.author.education %}
-      <li class="about-edu__row">
-        <span class="about-edu__period">{{ e.period }}</span>
-        <div class="about-edu__body">
-          <p class="about-edu__degree">{{ e.degree }} · {{ e.field }}</p>
-          <p class="about-edu__school">
-            {{ e.institution }}
-            {%- if e.detail %}<span class="about-edu__detail">{{ e.detail }}</span>{% endif -%}
-          </p>
-        </div>
-      </li>
-      {% endfor %}
-    </ol>
-  </section>
-  {% endif %}
+    {% if site.author.education %}
+    <section class="about-block" aria-labelledby="about-edu-title">
+      <h2 id="about-edu-title">Education</h2>
+      <ol class="about-edu">
+        {% for e in site.author.education %}
+        <li class="about-edu__row">
+          <span class="about-edu__period">{{ e.period }}</span>
+          <div class="about-edu__body">
+            <p class="about-edu__degree">{{ e.degree }} · {{ e.field }}</p>
+            <p class="about-edu__school">
+              {{ e.institution }}
+              {%- if e.detail %}<span class="about-edu__detail">{{ e.detail }}</span>{% endif -%}
+            </p>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+  </div>
 
   {# —— 4. 技术能力 ——
      数据源 site.author.skills。整组判空：数组不存在时不输出 section，
      不留一个空标题在页面上。 #}
   {% if site.author.skills %}
   <section aria-labelledby="about-skills-title" data-reveal>
-    <p class="about-eyebrow">04 · TOOLKIT</p>
     <h2 id="about-skills-title">What I work with</h2>
     <dl class="about-skills">
       {% for group in site.author.skills %}
@@ -463,7 +158,6 @@ editPaths:
      字段逐个判空：没有 DOI 就不印 DOI 徽标，没有年份就不印年份。 #}
   {% if site.publications and site.publications.length %}
   <section aria-labelledby="about-output-title" data-reveal>
-    <p class="about-eyebrow">05 · PUBLICATIONS</p>
     <h2 id="about-output-title">Selected output</h2>
     <ul class="about-output">
       {% for p in site.publications %}
@@ -498,7 +192,6 @@ editPaths:
      ORCID 早就填了真实 ID（0009-0005-3511-0546），占位判据还在走"待补"分支；
      而 Scholar 根本没有对应的 site.author.scholar 字段，属于纯装饰。 #}
   <section class="about-contact-section" aria-labelledby="about-contact-title">
-    <p class="about-eyebrow">06 · LINKS</p>
     <h2 id="about-contact-title">Contact</h2>
     <dl class="about-contact">
       <div class="about-contact__row">
@@ -541,13 +234,12 @@ editPaths:
     </dl>
   </section>
 
-  {# —— 6. 正文散文 ——
-     about.md 从 "##" 起，h2 落在 .about-prose 内，与上面的档案块标题同级，
-     全页 h1 恰好一个（姓名），无标题跳级。
-     不挂 data-reveal：正文很长，IntersectionObserver 的阈值要滚到很深
-     才触发，截图与锚点跳转都会看到一段空白。 #}
-  <div class="about-prose prose">
-    {{ aboutHtml | safe }}
-  </div>
+  {# —— 6. 站务说明（Colophon）：原生渐进披露，打印时自动展开 —— #}
+  <details class="about-colophon" data-print-open>
+    <summary>About this site, where to find the work &amp; corrections</summary>
+    <div class="about-prose prose">
+      {{ aboutHtml | safe }}
+    </div>
+  </details>
 
 </article>

@@ -198,11 +198,11 @@ const CASES = [
     expect: "red",
     causes: ["A2"],
     apply: (f) => {
-      // 产物里的外链 CSS（components.css 是 _paper.css 的产物）
-      const p = path.join(f.site, "assets", "css", "components.css");
+      // 产物里的外链 CSS（paper.css 承载论文页样式）
+      const p = path.join(f.site, "assets", "css", "paper.css");
       fs.writeFileSync(p, dropUnderline(fs.readFileSync(p, "utf8"), OUTER_RULE_SEL));
       // 源码里那一份也拿掉（源级兜底不该替产物级判据把洞遮住）
-      const s = path.join(f.src, "assets", "css", "components", "_paper.css");
+      const s = path.join(f.src, "assets", "css", "paper.css");
       fs.writeFileSync(s, dropUnderline(fs.readFileSync(s, "utf8"), OUTER_RULE_SEL));
     },
   },
@@ -213,7 +213,7 @@ const CASES = [
     expect: "red",
     causes: ["A2"],
     apply: (f) => {
-      // 论文页在两层深；把它的 components.css href 写成 "./assets/css/…" ——
+      // 论文页在两层深；把它的 paper.css href 写成 "./assets/css/…" ——
       // 浏览器从 /papers/x/ 出发也解析不到那个位置（它会去 /papers/x/assets/css/…）
       const p = path.join(f.site, NESTED_PAGE);
       const html = fs.readFileSync(p, "utf8");
@@ -221,9 +221,9 @@ const CASES = [
         p,
         replaceOnce(
           html,
-          'rel="stylesheet" href="../../assets/css/components.css"',
-          'rel="stylesheet" href="./assets/css/components.css"',
-          "论文页指向 components.css 的外链"
+          'rel="stylesheet" href="../../assets/css/paper.css"',
+          'rel="stylesheet" href="./assets/css/paper.css"',
+          "论文页指向 paper.css 的外链"
         )
       );
     },

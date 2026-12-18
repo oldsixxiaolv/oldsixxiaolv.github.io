@@ -248,7 +248,7 @@
   }
 
   /* 主题切换图标按钮 */
-  .theme-toggle {
+  .topbar__theme {
     border: 1px solid CanvasText !important;
   }
 }

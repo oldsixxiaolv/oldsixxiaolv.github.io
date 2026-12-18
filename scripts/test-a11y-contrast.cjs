@@ -159,8 +159,9 @@ try {
   /* 夹具自己的 CSS：让测试 token 真的被当作底色用 */
   fs.writeFileSync(
     path.join(srcDir, "assets", "css", "_selftest-fixture.css"),
-    `/* 自测夹具：让 --color-selftest-50 真的被当作底色用 */\n` +
-      `.selftest-surface { background: var(--${TEST_TOKEN}); }\n`
+    `/* 自测夹具：让 --color-selftest-50 与 --color-accent-50 真的被当作底色用 */\n` +
+      `.selftest-surface { background: var(--${TEST_TOKEN}); }\n` +
+      `.selftest-accent-surface { background: var(--color-accent-50); }\n`
   );
 
   const tokensPath = path.join(tmp, "tokens.css");

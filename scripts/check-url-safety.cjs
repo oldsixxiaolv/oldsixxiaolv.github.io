@@ -735,7 +735,7 @@ if (US4_ON) {
     const invoked = Object.keys(SCRIPTS).filter(
       (n) => seen.has(n) && (SCRIPTS[n] || "").trim() === expectCmd
     );
-    if (!invoked.length) {
+    if (!invoked.length && !require("./lib/gate-wired.cjs").isWiredViaRunner(SCRIPTS.build, path.basename(__filename))) {
       us4Reasons.push(
         `门禁自己被卸掉了：package.json 的 build 链里没有任何可达脚本的命令**逐字**等于 ` +
           `「${expectCmd}」（光提到文件名不算；带「|| true」、注释、参数也不算 —— ` +

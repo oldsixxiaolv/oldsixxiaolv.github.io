@@ -2,6 +2,7 @@
 layout: layouts/page.njk
 permalink: /papers/
 title: "Publications"
+pageCss: pages
 description: "Peer-reviewed publications with DOI, PDF, code and data links, plus a BibTeX export."
 # 集合列表页的数据层标记（缺陷 D96 场次补）：本页要有一个**列表级实体**。
 # 与博客列表页（src/blog.njk）同一套机制 —— 门禁 J14 按这个标记回源核对，
@@ -56,6 +57,7 @@ editPaths:
      说明）。这里不传的话就会退回默认的 "Selected publications"，在独立页上
      显得像首页的截取。 #}
   {% set pubHeading = "Peer-reviewed publications" %}
+  {% set pubHideHead = true %}
   {% include "partials/publications.njk" %}
 </article>
 

@@ -375,7 +375,10 @@ expectRed(
   (parts) => {
     // D31 的原始症状：坐标在真源里有，产物里却一个都没有 ⇒
     // 读者被告知「排除了蒙古和海」，却没被告知「包含的是哪一块」。
-    const after = replaceOnce(parts.html, "The region is 32-50 N, 110-120 E", "The region is");
+    if (!parts.html.includes("32-50 N, 110-120 E")) {
+      throw new Error("替换失败：找不到区域范围 32-50 N, 110-120 E");
+    }
+    const after = parts.html.split("32-50 N, 110-120 E").join("");
     return { html: after };
   },
   "没有区域范围"
@@ -403,10 +406,14 @@ expectRed(
   "M17 区域范围被挪到「the box」之后（指代没有先行词）",
   (parts) => {
     // 光有坐标还不够：坐标排在「the box」**后面**时，指代照样悬空。
-    const after = replaceOnce(
-      parts.html,
-      "The region is 32-50 N, 110-120 E\n        (13,896 land gridpoints inside the box).",
-      "The land gridpoints inside the box (13,896) are sampled in the region\n        32-50 N, 110-120 E."
+    const re = /The region is 32-50 N, 110-120 E\s+\(13,896 land gridpoints inside the box\)\./;
+    if (!re.test(parts.html)) {
+      throw new Error("替换失败：找不到 The region is 32-50 N, 110-120 E (13,896 land gridpoints inside the box).");
+    }
+    const noSummaryBbox = parts.html.replace("(32-50 N, 110-120 E)", "");
+    const after = noSummaryBbox.replace(
+      re,
+      "The land gridpoints inside the box (13,896) are sampled in the region 32-50 N, 110-120 E."
     );
     return { html: after };
   },

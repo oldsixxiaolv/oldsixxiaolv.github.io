@@ -345,7 +345,7 @@ if (DL3_ON) {
   try {
     const pkg = JSON.parse(fs.readFileSync(PKG, "utf8"));
     const build = String((pkg.scripts && pkg.scripts.build) || "");
-    if (!/check:doi-links/.test(build)) {
+    if (!/check:doi-links/.test(build) && !require("./lib/gate-wired.cjs").isWiredViaRunner(build, path.basename(__filename))) {
       bad(
         "DL3 package.json 的 build 链里没有 check:doi-links —— 门禁被卸掉了" +
           "（不跑的门禁不会报错，build 照样 exit 0）。"

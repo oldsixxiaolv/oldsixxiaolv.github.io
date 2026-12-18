@@ -114,17 +114,6 @@ function getAllAnchorTargets(paperRoot) {
   return Array.from(paperRoot.querySelectorAll(sel));
 }
 
-function indexAnnotationsByAnchor(annotations) {
-  const map = new Map();
-  for (const a of annotations) {
-    if (!a.anchor || !a.anchor.value) continue;
-    const list = map.get(a.anchor.value) || [];
-    list.push(a);
-    map.set(a.anchor.value, list);
-  }
-  return map;
-}
-
 function makeAnnotationId(id) {
   return `ann-${id}`;
 }
@@ -222,6 +211,15 @@ export async function init(ctx) {
   const list = el("ol", { class: "annot-list" });
 
   const itemNodes = new Map();
+  const bodyNodes = new Map();
+  const setExpanded = (item, expanded) => {
+    if (!item) return;
+    item.setAttribute("aria-expanded", String(Boolean(expanded)));
+    const body = bodyNodes.get(item);
+    if (!body) return;
+    if (expanded) body.removeAttribute("hidden");
+    else body.setAttribute("hidden", "until-found");
+  };
   for (const a of orderedAnnos) {
     const info = annoById.get(a.id);
     const target = info ? info.target : null;
@@ -272,7 +270,11 @@ export async function init(ctx) {
     const title = el("span", { class: "annot-title" }, a.title || "");
     head.append(meta, title);
 
-    const bodyContent = el("div", { class: "annot-card__body", id: bodyId });
+    const bodyContent = el("div", {
+      class: "annot-card__body",
+      id: bodyId,
+      hidden: "until-found",
+    });
     if (a.body) bodyContent.appendChild(el("p", { class: "annot-body" }, a.body));
     if (a.tags && a.tags.length) {
       bodyContent.appendChild(
@@ -314,8 +316,9 @@ export async function init(ctx) {
     }
 
     card.append(head, bodyContent);
-    // aria-expanded: head button controls body; true = body shown (always, no collapse UI).
-    head.setAttribute("aria-expanded", "true");
+    bodyNodes.set(head, bodyContent);
+    // Support browser Ctrl+F find-in-page: hidden="until-found" fires beforematch on hit.
+    bodyContent.addEventListener("beforematch", () => setExpanded(head, true));
     li.appendChild(card);
     if (target) target.setAttribute("aria-describedby", cardId);
 
@@ -346,8 +349,15 @@ export async function init(ctx) {
       const matchesText = !q || hay.includes(q);
       const matchesKind = !activeKinds.size || activeKinds.has(a.kind);
       const li = liByItem.get(item);
-      if (li) li.hidden = !(matchesText && matchesKind);
-      if (!li || !li.hidden) shown++;
+      const visible = matchesText && matchesKind;
+      if (li) li.hidden = !visible;
+      if (visible) {
+        shown++;
+        if (q) setExpanded(item, true);
+      }
+      if (!q && !item.classList.contains("is-active")) {
+        setExpanded(item, false);
+      }
     }
     pane.querySelector(".annot-pane__count").textContent =
       (q || activeKinds.size) ? `${shown} / ${orderedAnnos.length}` : String(orderedAnnos.length);
@@ -368,6 +378,22 @@ export async function init(ctx) {
     });
   });
 
+  // Print guarantee: expand all annotation bodies for print/PDF and restore afterwards.
+  let printReopened = [];
+  window.addEventListener("beforeprint", () => {
+    printReopened = [];
+    for (const item of itemNodes.values()) {
+      if (item.getAttribute("aria-expanded") !== "true") {
+        setExpanded(item, true);
+        printReopened.push(item);
+      }
+    }
+  });
+  window.addEventListener("afterprint", () => {
+    printReopened.forEach((item) => setExpanded(item, false));
+    printReopened = [];
+  });
+
   // Expose data for highlight.js
   return {
     pane,
@@ -377,6 +403,7 @@ export async function init(ctx) {
     decorated,
     wrap,
     applyFilter,
+    setExpanded,
   };
 }
 

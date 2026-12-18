@@ -101,23 +101,20 @@
        栈的顺序已改成拉丁在前（见 tokens.css 的组合栈注释），中文字符万一出现，
        会回落到本地的 'Noto Serif SC Fallback'（Songti SC）—— 不需要再挂这张表。 #}
 
-  {# —— Critical CSS：tokens + base 内联（first paint 即用，省一次 round trip） —— #}
-  {% inlineCss "src/assets/css/tokens.css" %}
-  {% inlineCss "src/assets/css/base.css" %}
-
-  {# —— 站内样式表：标准 <link rel="stylesheet"> 同步加载，避免 preload+onload 引起 FOUC 或非标准浏览器裸页 —— #}
-  <link rel="stylesheet" href="{{ '/assets/css/components.css' | relUrl }}" />
-  <link rel="stylesheet" href="{{ '/assets/css/layout.css' | relUrl }}" />
+  {# —— 核心样式表（tokens + base + layout + a11y + 共享组件合并为可缓存单文件 site.css）—— #}
+  <link rel="stylesheet" href="{{ '/assets/css/site.css' | relUrl }}" />
+  {# —— 按页按需样式表：仅在对应页面加载，零跨页冗余 —— #}
+  {%- if pageCss == 'pages' or precipChart %}
   <link rel="stylesheet" href="{{ '/assets/css/pages.css' | relUrl }}" />
-  <link rel="stylesheet" href="{{ '/assets/css/a11y.css' | relUrl }}" />
+  {%- endif %}
+  {%- if pageCss == 'paper' or pubKey %}
+  <link rel="stylesheet" href="{{ '/assets/css/paper.css' | relUrl }}" />
+  {%- endif %}
+  {%- if pageCss == 'about' %}
+  <link rel="stylesheet" href="{{ '/assets/css/about.css' | relUrl }}" />
+  {%- endif %}
 
-  {# —— 打印样式 ——
-       media="print" 是关键：屏幕浏览时浏览器**不会下载这个文件**，
-       所以它对首屏带宽零影响；只有真正打印 / 导出 PDF 时才拉下来。
-       不用 preload + onload 那套异步换装——media 条件本身就是按需加载。
-
-       用途见 src/assets/css/print.css 顶部注释：让带高亮和批注的论文
-       能导出成 PDF（此前全站没有任何 @media print）。 #}
+  {# —— 打印样式（media="print" 按需加载）—— #}
   <link rel="stylesheet" media="print" href="{{ '/assets/css/print.css' | relUrl }}" />
 
   {% block extraHead %}{% endblock %}

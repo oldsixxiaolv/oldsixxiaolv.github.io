@@ -171,28 +171,15 @@
    品牌蓝偏移投影），但不再自己占一整栏。 */
 .home-signal {
   position: relative;
-  margin-top: clamp(32px, 4vw, 48px);
+  margin-top: clamp(28px, 4vw, 44px);
   padding: var(--space-3) var(--space-4);
   overflow: hidden;
-  /* —— 橙色底上的文字色 ——
-     原值 var(--color-neutral-950) 在 tokens.css 里**从来没有定义过**（tokens
-     的中性色阶只到 900）。未定义的 var() 会让整条 color 声明在计算值阶段作废
-     并回落到继承值：暗色下实测算出来是 rgb(245,242,234)（近白）压在
-     rgb(255,142,77) 的橙底上，对比度只有 2.03:1 —— 注释里写的 5.5:1 是假的，
-     而暗色下这张卡基本读不了字。
-     换成 accent-900 (#260e02 深暖褐)：tokens 的暗色段只重映射 accent-400/500，
-     800/900 两种模式下都是同一个深色值，正好满足"两种主题都用深色字"的要求，
-     而且落在既有色板内。实测对比度 亮色 7.23:1 / 暗色 8.05:1。 */
   --signal-ink: var(--color-accent-900);
   color: var(--signal-ink);
   background: linear-gradient(135deg, var(--color-accent-400), color-mix(in srgb, var(--color-accent-400) 88%, var(--color-accent-500)));
-  border: 1px solid color-mix(in srgb, var(--signal-ink) 22%, transparent);
-  border-radius: 3px;
-  transform: rotate(1.5deg);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #ffffff 38%, transparent),
-    8px 9px 0 color-mix(in srgb, var(--color-brand-400) 82%, transparent),
-    var(--shadow-2);
+  border: 1px solid color-mix(in srgb, var(--signal-ink) 20%, transparent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1);
 }
 /* 等压椭圆：宽卡矮卡的形状和原来 330×190 / 260×130 的纵向大椭圆差太多，
    改成按卡片高度居中的横向椭圆，尺寸走百分比，跟着卡片一起缩。 */
@@ -441,46 +428,32 @@
   widows: 2;
 }
 
-.home-pub__links { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
-/* 链接用等宽全大写小字胶囊，与 .home-pub__funding / .home-eyebrow 同一套
-   "机器读的元信息"语气；悬停除变色与胶囊描边外加下划线（WCAG 1.4.1 不只靠颜色）。 */
+.home-pub__links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+/* 行内细线链接：去掉重胶囊底色，保留 ≥24px 可点高度（WCAG 2.5.8）与非纯色下划线（WCAG 1.4.1）。 */
 .home-pub__link {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  /* 可点区域至少 24×24 CSS px —— WCAG 2.5.8（Target Size, Minimum, AA）。
-     原来这批链接是 13px 高的一行小字（font 10px/1.3 且无 padding），
-     窄屏上换行处上下两个的 24px 圆还**互相相交**（实测圆心距 17.4px）
-     ⇒ spacing 例外也不成立 ⇒ 这是 AA 级不通过，不是风格偏好。
-     min-height 把可点区域撑到 24px；align-items 由 baseline 改成 center，
-     是为了让这 24px **对称地**罩住文字，而不是全堆在文字下方。 */
+  gap: 4px;
   min-height: 24px;
-  padding: 3px 10px;
+  padding: 2px 0;
   color: var(--text-secondary);
-  background: var(--bg-muted);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
-  font: 600 10px/1.3 var(--font-mono);
-  letter-spacing: .12em;
+  background: transparent;
+  border: 0;
+  font: 600 11px/1.3 var(--font-mono);
+  letter-spacing: .08em;
   text-transform: uppercase;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--border-default);
+  text-underline-offset: 4px;
   user-select: none;
   -webkit-user-select: none;
-  transition: background-color var(--dur-base) var(--ease-out),
-              border-color var(--dur-base) var(--ease-out),
-              color var(--dur-base) var(--ease-out),
-              transform var(--dur-fast) var(--ease-out);
-}
-.home-pub__link:active {
-  transform: scale(0.97);
+  transition: color var(--dur-base) var(--ease-out),
+              text-decoration-color var(--dur-base) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .home-pub__link:hover {
     color: var(--color-brand-500);
-    background: var(--bg-subtle);
-    border-color: var(--color-brand-400);
-    text-decoration: underline;
-    text-underline-offset: 4px;
+    text-decoration-color: currentColor;
   }
 }
 
@@ -494,6 +467,7 @@
    白纸写死 #ffffff 而不是 var(--bg-surface)——后者在暗色下是 #1d1c19，
    深色衬底会和图本身的白底之间裂出一圈发灰的接缝。 */
 .home-pub__figure { margin: var(--space-4) 0 0; }
+.home-publications--compact .home-pub__figure { max-inline-size: 760px; }
 .home-pub__figure-plate {
   overflow: hidden;
   padding: var(--space-2);
@@ -571,9 +545,6 @@
     .home-portrait:hover .home-portrait__img {
       transform: scale(1.018);
     }
-    .home-signal:hover {
-      transform: rotate(0.5deg) translateY(-3px);
-    }
     .home-hero__actions .btn:hover span,
     .home-pub__link:hover span {
       transform: translate(2px, -2px);
@@ -597,7 +568,7 @@
      之前这条覆写用 vw，与上面的 cqi 体系打架，两套规则互相覆盖很难排查。 */
   .home-hero__actions .btn { width: 100%; }
   .home-portrait { max-width: 280px; }
-  .home-signal { padding: var(--space-3); box-shadow: 6px 7px 0 color-mix(in srgb, var(--color-brand-400) 80%, transparent); }
+  .home-signal { padding: var(--space-3); }
   .home-intro__body { grid-template-columns: 1fr; }
 }
 
@@ -830,6 +801,25 @@
 .chart__caption em { color: var(--text-primary); font-style: normal; font-weight: 600; }
 .chart__caption a { color: var(--text-secondary); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text-secondary) 40%, transparent); text-underline-offset: 3px; }
 .chart__caption a:hover { text-decoration-color: var(--text-secondary); }
+.chart-disclosure { margin-top: var(--space-3); }
+.chart-disclosure > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 4px;
+  font: 500 12px/1.4 var(--font-mono);
+  color: var(--text-secondary);
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-sm);
+}
+.chart-disclosure > summary::-webkit-details-marker { display: none; }
+.chart-disclosure > summary::before { content: "▸"; font-size: 11px; color: var(--text-muted); }
+.chart-disclosure[open] > summary::before { content: "▾"; }
+.chart-disclosure > summary:hover { color: var(--text-primary); }
+.chart-disclosure > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.chart-disclosure[open] > p:first-of-type { margin-top: var(--space-2); }
 @media (max-width: 640px) { .chart { padding: var(--space-3); } }
 
 /* ---- 图表交互层（ROADMAP M2 第 3 项 · 2026-10-20 补） ----

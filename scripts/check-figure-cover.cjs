@@ -338,7 +338,7 @@ if (!fs.existsSync(PKG)) {
   const wired =
     /npm run check:figure-cover(?![\w-])/.test(build) &&
     (pkg.scripts["check:figure-cover"] || "").includes("check-figure-cover.cjs");
-  if (!wired) {
+  if (!wired && !require("./lib/gate-wired.cjs").isWiredViaRunner(build, path.basename(__filename))) {
     note(
       "门禁自己被卸掉了：package.json 的 build 链里没有 check:figure-cover，" +
         "或 check:figure-cover 没有指向 scripts/check-figure-cover.cjs。"

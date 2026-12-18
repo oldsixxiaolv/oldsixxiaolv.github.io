@@ -93,13 +93,20 @@ export function init(ctx) {
     headings.forEach((h) => io.observe(h));
   }
 
-  // Smooth scroll into view on click.
+  // Smooth scroll into view on click; expand any disclosure inside the target section.
   host.addEventListener("click", (e) => {
     const a = e.target.closest(".paper-toc__link");
     if (!a) return;
     const target = byId.get(a.dataset.targetId);
     if (!target) return;
     e.preventDefault();
+    const sec = target.closest("section");
+    if (sec) {
+      const disclosure = sec.querySelector("details");
+      if (disclosure && !disclosure.open) disclosure.open = true;
+    }
+    const ancestorDetails = target.closest("details");
+    if (ancestorDetails && !ancestorDetails.open) ancestorDetails.open = true;
     target.scrollIntoView({ behavior: "smooth", block: "start" });
     setActive(a.dataset.targetId);
     history.replaceState(null, "", a.getAttribute("href"));

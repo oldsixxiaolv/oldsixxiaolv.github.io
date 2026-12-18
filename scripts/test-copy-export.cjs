@@ -190,7 +190,11 @@ function makeFixture(spec) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mh-copy-"));
   fixtures.push(dir);
 
-  fs.mkdirSync(path.join(dir, "scripts"), { recursive: true });
+  fs.mkdirSync(path.join(dir, "scripts", "lib"), { recursive: true });
+  fs.copyFileSync(
+    path.join(ROOT, "scripts", "lib", "gate-wired.cjs"),
+    path.join(dir, "scripts", "lib", "gate-wired.cjs")
+  );
   fs.writeFileSync(
     path.join(dir, "package.json"),
     JSON.stringify(spec.pkg || PKG_GOOD, null, 2) + "\n"

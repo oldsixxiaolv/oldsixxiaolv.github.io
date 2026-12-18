@@ -385,7 +385,7 @@ if (AV6_ON) {
     const wired = Object.keys(SCRIPTS).filter(
       (n) => seen.has(n) && (SCRIPTS[n] || "").includes(SELF)
     );
-    if (!wired.length) {
+    if (!wired.length && !require("./lib/gate-wired.cjs").isWiredViaRunner(SCRIPTS.build, path.basename(__filename))) {
       fail("AV6", `门禁自己被卸掉了：package.json 的 build 链里没有指向 scripts/${SELF} 的 script。`);
     }
   }

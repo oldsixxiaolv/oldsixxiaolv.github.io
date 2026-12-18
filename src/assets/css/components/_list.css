@@ -153,41 +153,32 @@
 
 
 /* ============================================================================
- * 列表页 · 封面卡列表（.list--cards）
- * ----------------------------------------------------------------------------
- * 上面那套 .list__* 现在是 papers / blog 两个列表页在用的纯文字行，保持原样不动。
- * （原先这里写着"首页 .home-latest 在用"——那个版块连同 .home-latest* 一整套
- *   CSS 已从 pages.css 清掉，首页不再渲染任何列表项，这句说明已经过期。）
- * 下面这套是 papers / blog / portfolio 三个列表页专用：
- *   · 整行可点（<a class="list__link card">），不再只有标题能点
- *   · 左侧封面槽由 _card.css 的 .card__media 提供几何与裁切
- *   · 元信息分三层：标题 → meta（人 / 年） → 标签（期刊 / 批注 / 技术栈）
- * 列宽收在 --container-narrow：封面一进来，1200px 的整行文字会显得很散。
+ * 列表页 · 极简细线编辑目录（.list--editorial）
  * ========================================================================== */
-.list--cards {
-  display: grid;
-  gap: var(--space-3);
+.list--editorial {
   max-width: var(--container-narrow);
   margin-block-start: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
 }
-/* 卡之间靠间距分隔，不再叠一条整宽细线（那会让每张卡看起来像表格行）。 */
-.list--cards .list__item {
+.list--editorial .list__item {
   padding: 0;
-  border-bottom: none;
+  border-bottom: 1px solid var(--border-subtle);
 }
-
-/* ---------- Row ---------- */
 .list__link {
   display: grid;
-  grid-template-columns: 168px 1fr;
+  grid-template-columns: 1fr;
   align-items: start;
-  gap: var(--space-4);
-  padding: var(--space-3);
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  color: inherit;
+  text-decoration: none;
 }
-/* ---------- 无封面变体 · 整行文字的排法 ----------
-   blog / portfolio 当前走这一支（模板里的 useCovers 仍是 false，原因见那两个
-   .njk 顶部的说明：cover.png 里装的是 SVG 文本，浏览器按 image/png 拒收）。
-   去掉左列，宽度全给文字，视觉锚点改由 kicker 承担。 */
+.list__link:hover { text-decoration: none; }
+.list__link:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-sm);
+}
 .list__link--plain {
   grid-template-columns: 1fr;
 }
@@ -195,39 +186,28 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  /* grid / flex 子项默认 min-width:auto，长 URL 或长英文词会把行撑破，
-     0 让长内容在容器内换行而不是溢出。 */
   min-width: 0;
   gap: var(--space-2);
 }
-
-.list--cards .list__title {
-  /* 整行已经是链接，44px 的 touch target 由整张卡承担，
-     标题退回普通块级文本，不再撑高度。 */
+.list--editorial .list__title {
   display: block;
   min-height: 0;
+  margin: 0;
   font-size: var(--fs-h5);
   line-height: 1.35;
 }
-.list--cards .list__title:hover {
-  /* 悬停反馈已经由 .card 的底色 + 强调条 + 封面推近承担，
-     标题再叠一层下划线会过重。 */
-  text-decoration: none;
+.list--editorial .list__link:hover .list__title {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--color-accent-400);
 }
-
-.list--cards .list__meta {
-  margin: 0;
-  color: var(--text-secondary);
-  /* anywhere 而非 break-word：作者名单现在带 ORCID 链接，是实打实的长串，
-     而 .list__meta 落在弹性/网格容器里——break-word 在那里不参与
-     min-content 计算，挡不住（理由见 base.css 的同款说明）。 */
-  overflow-wrap: anywhere;
-  /* 作者名单可能很长（TRMM 那篇 8 位），钳到 2 行保证各行高度接近。 */
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+.list--editorial .list__tags .badge--brand,
+.list--editorial .list__tags .badge--quiet {
+  background: transparent;
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+  font-weight: 500;
 }
 
 /* ---------- Kicker · 眉标 · 三个列表页的第一层信息 ----------
@@ -282,7 +262,7 @@
     grid-template-columns: 1fr;
     gap: var(--space-3);
   }
-  .list--cards .list__title {
+  .list--editorial .list__title {
     font-size: var(--fs-body-lg);
   }
 }
@@ -327,6 +307,9 @@
   font-size: 17px;
   line-height: 1.7;
   color: var(--text-primary);
+}
+.detail__body > :is(p, ul, ol, blockquote, h2, h3) {
+  max-inline-size: var(--measure);
 }
 .detail__body :is(h2, h3) {
   margin-block: var(--space-6) var(--space-3);
@@ -406,11 +389,9 @@
       `text-decoration: none`，那会把那条规则覆盖掉。 */
 .detail__related {
   margin-top: var(--space-6);
-  padding: var(--space-4) var(--space-5);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--color-brand-300);
-  border-radius: var(--radius-lg);
+  padding: var(--space-2) 0 var(--space-2) var(--space-4);
+  border-inline-start: 2px solid var(--color-brand-400);
+  max-inline-size: var(--measure);
 }
 .detail__related-label {
   margin: 0 0 var(--space-2);

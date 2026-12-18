@@ -1067,7 +1067,11 @@ const measureScript = (contentSelector) => `(() => {
     if (r.width === 0 && r.height === 0) continue;
     const cs = getComputedStyle(el);
     if (cs.position === 'sticky' || cs.position === 'fixed') {
-      stickyCandidates.push({ el, sel: sel(el) });
+      stickyCandidates.push({
+        el,
+        sel: sel(el),
+        stickyTop: cs.position === 'sticky' ? parseFloat(cs.top) : 0,
+      });
       if (el.offsetTop <= 1) topAnchoredSticky++;
     }
     if (cs.position === 'fixed') continue;
@@ -1153,6 +1157,7 @@ const measureScript = (contentSelector) => `(() => {
   const findOccluder = () => {
     let best = null;
     for (const c of stickyCandidates) {
+      if (Number.isFinite(c.stickyTop) && c.stickyTop > 1) continue;
       const r = c.el.getBoundingClientRect();
       if (r.height === 0 || r.width === 0) continue;
       if (r.top > 1) continue;

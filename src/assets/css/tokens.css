@@ -28,15 +28,6 @@
   size-adjust: 105%;
 }
 
-@font-face {
-  font-family: "Noto Serif SC Fallback";
-  src: local("Songti SC"), local("STSong"), local("SimSun"), local("Source Han Serif SC");
-  ascent-override: 88%;
-  descent-override: 28%;
-  line-gap-override: 0%;
-  size-adjust: 105%;
-}
-
 :root {
   /* —— Brand · 流场蓝 —— */
   --color-brand-50:  #eaf3ff;

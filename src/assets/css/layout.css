@@ -87,24 +87,25 @@
    模板输出），而且本文件在 components.css 之后加载，会把 _nav.css 的 footer
    颜色/间距反向覆盖回去，所以一并移除。 */
 
-/* —— Utilities —— */
-.row { display: flex; align-items: center; gap: var(--space-3); }
-
-/* —— 全站积雨云闪电背景层 —— */
-body::before {
+/* —— 首页积雨云闪电背景层（仅首页加载，非首页零图片请求） —— */
+body:has(.home-hero)::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -2;
   pointer-events: none;
   background-image: url("../img/cumulonimbus-lightning.jpg");
+  background-image: image-set(
+    url("../img/cumulonimbus-lightning.webp") type("image/webp"),
+    url("../img/cumulonimbus-lightning.jpg") type("image/jpeg")
+  );
   background-position: center 22%;
   background-size: cover;
   background-repeat: no-repeat;
-  opacity: 0.38;
-  filter: saturate(1.12) contrast(1.04);
+  opacity: 0.36;
+  filter: saturate(1.1) contrast(1.04);
 }
-body::after {
+body:has(.home-hero)::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -126,26 +127,12 @@ body::after {
       color-mix(in srgb, var(--bg-page) 40%, transparent) 100%
     );
 }
-/* 非首页（论文精读 / 博客 / About）收敛实景背景，优先保证长文阅读对比度 */
-body:not(:has(.home-hero))::before {
-  opacity: 0.10;
-  filter: saturate(0.85);
-}
-body:not(:has(.home-hero))::after {
-  background-image:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--bg-page) 82%, transparent) 0%,
-      color-mix(in srgb, var(--bg-page) 92%, transparent) 55%,
-      var(--bg-page) 100%
-    );
-}
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) body::before {
-    opacity: 0.52;
-    filter: saturate(1.18) contrast(1.06);
+  :root:not([data-theme="light"]) body:has(.home-hero)::before {
+    opacity: 0.48;
+    filter: saturate(1.15) contrast(1.06);
   }
-  :root:not([data-theme="light"]) body::after {
+  :root:not([data-theme="light"]) body:has(.home-hero)::after {
     background-image:
       linear-gradient(
         180deg,
@@ -162,25 +149,12 @@ body:not(:has(.home-hero))::after {
         color-mix(in srgb, var(--bg-page) 30%, transparent) 100%
       );
   }
-  :root:not([data-theme="light"]) body:not(:has(.home-hero))::before {
-    opacity: 0.14;
-    filter: saturate(0.9);
-  }
-  :root:not([data-theme="light"]) body:not(:has(.home-hero))::after {
-    background-image:
-      linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--bg-page) 80%, transparent) 0%,
-        color-mix(in srgb, var(--bg-page) 92%, transparent) 55%,
-        var(--bg-page) 100%
-      );
-  }
 }
-[data-theme="dark"] body::before {
-  opacity: 0.52;
-  filter: saturate(1.18) contrast(1.06);
+[data-theme="dark"] body:has(.home-hero)::before {
+  opacity: 0.48;
+  filter: saturate(1.15) contrast(1.06);
 }
-[data-theme="dark"] body::after {
+[data-theme="dark"] body:has(.home-hero)::after {
   background-image:
     linear-gradient(
       180deg,
@@ -197,22 +171,9 @@ body:not(:has(.home-hero))::after {
       color-mix(in srgb, var(--bg-page) 30%, transparent) 100%
     );
 }
-[data-theme="dark"] body:not(:has(.home-hero))::before {
-  opacity: 0.14;
-  filter: saturate(0.9);
-}
-[data-theme="dark"] body:not(:has(.home-hero))::after {
-  background-image:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--bg-page) 80%, transparent) 0%,
-      color-mix(in srgb, var(--bg-page) 92%, transparent) 55%,
-      var(--bg-page) 100%
-    );
-}
 @media print {
-  body::before,
-  body::after {
+  body:has(.home-hero)::before,
+  body:has(.home-hero)::after {
     display: none !important;
   }
 }

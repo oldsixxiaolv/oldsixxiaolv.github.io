@@ -558,7 +558,7 @@ if (FC6_ON) {
   }
   if (pkg) {
     const build = String((pkg.scripts && pkg.scripts.build) || "");
-    if (!build.includes("check:focus-ring")) {
+    if (!build.includes("check:focus-ring") && !require("./lib/gate-wired.cjs").isWiredViaRunner(build, path.basename(__filename))) {
       fail("FC6：package.json 的 build 链里没有 check:focus-ring —— 本门禁被摘掉了（或者只注册了没接链）。");
     } else {
       pass("FC6：本门禁接在 npm run build 链上");
